@@ -1,0 +1,400 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{default}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{structure}{fg=navy}
+\setbeamercolor{normal text}{fg=black}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\definecolor{navy}{RGB}{28,40,97}
+\definecolor{accent}{RGB}{52,152,219}
+\definecolor{green1}{RGB}{39,174,96}
+\definecolor{red1}{RGB}{192,57,43}
+\definecolor{gray1}{RGB}{127,140,141}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\title[Kalman Filter Pairs Trading]{Recursive Parameter Estimation Using the Kalman Filter}
+\subtitle{A Numerical Approach to Pairs Trading}
+\author{Kevin Lin}
+\institute{Numerical Methods --- Winter 2026}
+\date{March 18, 2026}
+
+\begin{document}
+
+% 1. TITLE
+\begin{frame}
+\titlepage
+\end{frame}
+
+% 2. MOTIVATION
+\begin{frame}{Why This Project?}
+
+\textbf{Inspiration:} Watched \textit{The Big Short} (2015) and wondered:
+
+\vspace{0.5em}
+\hspace{1em}\large\textit{``Can numerical methods actually be used to trade stocks?''}
+
+\vspace{1em}
+\normalsize
+\textbf{The surprising discovery:}
+
+\vspace{0.5em}
+The \textcolor{accent}{\textbf{Kalman Filter}} --- originally invented for \textbf{NASA rocket navigation in 1960} --- turns out to be the perfect algorithm for tracking financial relationships between stocks.
+
+\vspace{1em}
+The same recursive algorithm that guides a spacecraft also works for tracking when two oil stocks drift apart.
+
+\vspace{1em}
+\large\textcolor{accent}{\textbf{Same algorithm. Rockets $\rightarrow$ Finance.}}
+
+\end{frame}
+
+% 3. WHAT IS PAIRS TRADING
+\begin{frame}{What is Pairs Trading?}
+
+\textbf{The core idea:} Find two stocks that always move together. Trade when they temporarily drift apart.
+
+\vspace{0.8em}
+\textbf{Example: XOM (ExxonMobil) and CVX (Chevron)}
+
+Both companies drill oil. Both react to global oil prices. When oil rises, both go up. When oil crashes, both drop. They move in sync almost always.
+
+\vspace{0.8em}
+\textbf{The trade:} When CVX gets too expensive relative to XOM:
+\begin{itemize}
+    \item \textcolor{red1}{\textbf{Sell CVX}} --- it is overpriced, expect it to come back down
+    \item \textcolor{green1}{\textbf{Buy XOM}} --- the hedge, to cancel out oil price risk
+\end{itemize}
+
+\vspace{0.8em}
+\textbf{Key insight:} We profit from the \textbf{gap closing}, not from oil going up or down. This is called \textbf{market neutral} --- the oil price direction doesn't matter.
+
+\end{frame}
+
+% 4. LOG PRICES
+\begin{frame}{XOM and CVX Move Together Over 8 Years}
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{fig1_log_prices.png}
+\end{center}
+
+\vspace{0.5em}
+Both series trend upward together. They are non-stationary individually, but their \textbf{gap} (the spread) is stationary --- it always comes back to normal.
+
+\end{frame}
+
+% 5. COINTEGRATION
+\begin{frame}{Step 1: Verify the Gap Always Comes Back}
+
+\textbf{Cointegration test} answers: does the gap between XOM and CVX always return to normal?
+
+\vspace{0.8em}
+\textbf{Dog on a leash analogy:} Each dog wanders randomly. But the distance between them stays bounded because of the leash. That distance is stationary.
+
+\vspace{0.8em}
+We use the \textbf{Engle-Granger test}. If p-value $< 0.05$, the gap is stationary and we can trade.
+
+\vspace{0.8em}
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Pair & p-value & Can we trade? \\
+\midrule
+\textbf{XOM/CVX} & \textbf{0.044} & \textcolor{green1}{\textbf{Yes}} \\[0.3em]
+KO/PEP           & 0.182          & \textcolor{red1}{No} \\[0.3em]
+JPM/BAC          & 0.211          & \textcolor{red1}{No} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.8em}
+Only XOM/CVX passes. They share the same economic driver: global oil prices.
+
+\end{frame}
+
+% 6. PROBLEM WITH OLS
+\begin{frame}{The Problem: OLS Gives One Fixed Beta}
+
+\textbf{We need beta ($\beta$):} For every \$1 XOM moves, how much does CVX move?
+
+\vspace{0.8em}
+OLS regression gives us:
+$$y_t = \alpha + \beta \cdot x_t + \varepsilon_t$$
+
+This gives \textbf{one fixed $\beta$} for the entire 8-year dataset.
+
+\vspace{0.8em}
+\textbf{The problem:} $\beta$ changes over time.
+\begin{itemize}
+    \item 2012: $\beta \approx 0.95$
+    \item 2016: $\beta \approx 0.70$ \quad (oil price crash changed everything)
+    \item 2019: $\beta \approx 0.68$
+\end{itemize}
+
+\vspace{0.8em}
+A fixed $\beta$ is wrong for every single year. We need a method that \textbf{adapts over time}.
+
+\end{frame}
+
+% 7. ROLLING OLS GRAPH
+\begin{frame}{Rolling OLS: No Window Size Fixes the Problem}
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{fig2_rolling_ols.png}
+\end{center}
+
+\vspace{0.3em}
+All four window sizes (63, 126, 189, 252 days) show similar instability. The standard deviation of beta is $\approx 0.49$--$0.52$ for all of them. No window wins.
+
+The problem is genuine --- beta really does change over time.
+
+\end{frame}
+
+% 8. KALMAN IDEA
+\begin{frame}{The Kalman Filter: Update Beta Every Day}
+
+\textbf{The key idea:} Instead of fitting one fixed $\beta$, update $\beta$ every single day as new data arrives.
+
+\vspace{0.8em}
+\textbf{Analogy --- GPS Navigation:}
+
+A GPS does not recalculate your entire route from scratch every second. It knows where you were, sees where you are now, and \textbf{updates} its estimate. Recent information matters more than old information.
+
+\vspace{0.8em}
+\textbf{Connection to Euler's Method from class:}
+
+\vspace{0.3em}
+Kalman update step: $\hat\theta_{t|t} = \hat\theta_{t|t-1} + K_t \cdot e_t$
+
+\vspace{0.3em}
+Euler step: \hspace{2.2em} $\theta_{n+1} = \theta_n + h \cdot f(\theta_n, t)$
+
+\vspace{0.3em}
+Both are recursive. Both step forward using current state and correct with new information. $K_t$ plays the role of step size $h$, and $e_t$ plays the role of the derivative $f$.
+
+\end{frame}
+
+% 9. KALMAN MATH
+\begin{frame}{Kalman Filter: State-Space Model}
+
+We model the problem with two equations.
+
+\vspace{0.8em}
+\textbf{State vector:} $\theta_t = [\alpha_t,\ \beta_t]^\top$ --- what we want to track.
+
+\vspace{0.8em}
+\textbf{Observation equation} (what we measure each day):
+$$y_t = \underbrace{[1,\ x_t]}_{H_t} \theta_t + v_t, \qquad v_t \sim \mathcal{N}(0, R)$$
+
+\vspace{0.5em}
+\textbf{State transition} (how $\beta$ evolves --- random walk):
+$$\theta_t = \theta_{t-1} + w_t, \qquad w_t \sim \mathcal{N}(0, Q)$$
+
+\vspace{0.8em}
+\textbf{The two noise parameters:}
+\begin{itemize}
+    \item $Q$ controls how fast $\beta$ is allowed to change. Small $Q$ $\rightarrow$ slow change (like OLS). Large $Q$ $\rightarrow$ fast adaptation.
+    \item $R$ controls how noisy the price observations are.
+\end{itemize}
+
+\end{frame}
+
+% 10. KALMAN EQUATIONS
+\begin{frame}{Kalman Filter: Predict and Update}
+
+At every timestep, the filter runs two steps:
+
+\vspace{0.8em}
+\textbf{Predict step} --- forecast before seeing new data:
+$$\hat{\theta}_{t|t-1} = \hat{\theta}_{t-1} \qquad P_{t|t-1} = P_{t-1} + Q$$
+
+\vspace{0.8em}
+\textbf{Update step} --- correct using today's price:
+\begin{align*}
+e_t &= y_t - H_t\hat{\theta}_{t|t-1} \qquad \text{(prediction error)}\\
+K_t &= P_{t|t-1}H_t^\top(H_t P_{t|t-1}H_t^\top+R)^{-1} \qquad \text{(Kalman gain)}\\
+\hat{\theta}_{t|t} &= \hat{\theta}_{t|t-1} + K_t e_t \qquad \text{(updated estimate)}\\
+P_{t|t} &= (I-K_tH_t)P_{t|t-1} \qquad \text{(updated uncertainty)}
+\end{align*}
+
+\vspace{0.5em}
+\textcolor{green1}{\textbf{Kalman gain $K_t$}} is the key quantity. It automatically balances how much to trust the prior estimate versus how much to trust the new observation.
+
+\end{frame}
+
+% 11. KF BETA GRAPH
+\begin{frame}{Kalman Filter Gives a Smooth, Sensible Hedge Ratio}
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{fig3_kf_vs_ols_beta.png}
+\end{center}
+
+\vspace{0.3em}
+\textcolor{accent}{\textbf{Blue (Kalman Filter):}} Smooth, slowly drifting, always between 0.75 and 0.96. Never produces impossible values.
+
+\vspace{0.3em}
+\textcolor{orange}{\textbf{Orange (Rolling OLS):}} Jumpy and erratic. Hits $-0.2$ in 2017 --- which is impossible for two oil companies that always move together.
+
+\end{frame}
+
+% 12. FFT
+\begin{frame}{Fourier Analysis: Finding the Right Window Mathematically}
+
+Rolling OLS needs a window size. 63 days? 252 days? There is no mathematical justification for either choice.
+
+\vspace{0.8em}
+\textbf{We used the Discrete Fourier Transform to answer this:}
+$$Z_k = \sum_{t=0}^{T-1} e_t \cdot e^{-2\pi i k t / T}$$
+
+The power spectrum $|Z_k|^2$ reveals which frequencies dominate the spread --- i.e.\ how fast it mean-reverts.
+
+\vspace{0.8em}
+\begin{center}
+\includegraphics[width=0.70\textwidth]{fig6_fft.png}
+\end{center}
+
+\vspace{0.3em}
+\textcolor{red1}{\textbf{Red}} = dominant cycle at 15 trading days. \quad \textcolor{orange}{\textbf{Orange}} = 63-day window (too slow). \quad \textcolor{green1}{\textbf{Green}} = 15-day window (correct).
+
+\end{frame}
+
+% 13. FFT COMPARISON
+\begin{frame}{FFT Window vs Arbitrary Window: 5x Better Performance}
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{fig7_fft_comparison.png}
+\end{center}
+
+\vspace{0.3em}
+15-day window (FFT-suggested): \textbf{Sharpe = 0.521}, Max Drawdown $= -15\%$
+
+\vspace{0.2em}
+63-day window (arbitrary guess): \textbf{Sharpe = 0.104}, Max Drawdown $= -22\%$
+
+\vspace{0.5em}
+\begin{center}
+\large\textcolor{green1}{\textbf{FFT replaces guesswork with math and gives 5$\times$ better Sharpe ratio}}
+\end{center}
+
+\end{frame}
+
+% 14. Z-SCORE
+\begin{frame}{Trading Signals: When Exactly to Buy and Sell}
+
+The \textbf{z-score} measures how abnormal the spread is right now:
+$$z_t = \frac{e_t - \mu_t}{\sigma_t}$$
+
+Trading rules:
+\begin{itemize}
+    \item $z < -2$: \textcolor{green1}{\textbf{Buy CVX, Sell XOM}} --- CVX is underpriced relative to XOM
+    \item $z > +2$: \textcolor{red1}{\textbf{Sell CVX, Buy XOM}} --- CVX is overpriced relative to XOM
+    \item $|z| < 0.5$: \textbf{Exit} --- spread has returned to normal
+\end{itemize}
+
+\vspace{0.6em}
+\textbf{Why $\pm 2$?} Under a normal distribution, $P(|z|>2) = 4.6\%$. We only trade when the gap is in the extreme 5\% --- genuinely unusual, not just noise.
+
+\vspace{0.6em}
+Our data: \textbf{4.8\% of days trigger a signal} --- almost exactly matches the theoretical 5\%.
+
+\vspace{0.6em}
+\textbf{Critical implementation detail:} Use \texttt{z.shift(1)} --- yesterday's z-score to make today's trade. This avoids \textbf{lookahead bias}, which would artificially inflate backtest returns.
+
+\end{frame}
+
+% 15. BACKTEST
+\begin{frame}{Backtest Results: Kalman Filter vs Rolling OLS}
+
+\begin{center}
+\includegraphics[width=0.85\textwidth, height=0.38\textheight]{fig5_pnl.png}
+\end{center}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Metric & \textcolor{accent}{\textbf{Kalman Filter}} & Rolling OLS & Winner \\
+\midrule
+Ann.\ Return  & \textbf{3.81\%} & 3.66\% & KF \\[0.2em]
+Ann.\ Vol     & \textbf{7.30\%} & 10.55\% & KF \\[0.2em]
+Sharpe Ratio  & \textbf{0.521}  & 0.347 & KF \\[0.2em]
+Max Drawdown  & \textbf{$-$15\%} & $-$25\% & KF \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.2em}
+Same returns, but Kalman Filter: 31\% less volatility, 40\% smaller drawdown, 50\% higher Sharpe.
+
+\end{frame}
+
+% 16. LIVE DEMO
+\begin{frame}{Live Simulation: USO/BNO Oil ETFs (2022--2026)}
+
+\textbf{Why USO/BNO?} Two oil ETFs --- USO tracks WTI crude, BNO tracks Brent crude. No dividend adjustments so data stays clean. Cointegration p = 0.0109.
+
+\vspace{0.8em}
+\textbf{Strategy on \$10,000 starting capital:}
+\begin{itemize}
+    \item Sharpe Ratio: 0.005 \quad Max Drawdown: $-\$896$ \quad Trades: 73 over 4 years
+\end{itemize}
+
+\vspace{0.8em}
+\textbf{Live signal as of March 9, 2026:} \quad z-score = $-1.361$ \quad $\Rightarrow$ \textcolor{gray1}{\textbf{FLAT --- waiting for $|z| > 2$}}
+
+\vspace{0.8em}
+\textbf{1-Year Monte Carlo (1000 simulations on \$10,000):}
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Scenario & Profit/Loss \\
+\midrule
+Best case (95th percentile) & \textcolor{green1}{\textbf{+\$1,011}} \\[0.3em]
+Expected profit             & \textbf{+\$21} \\[0.3em]
+Worst case (5th percentile) & \textcolor{red1}{\textbf{$-$\$1,031}} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.5em}
+\textcolor{green1}{\textbf{53.4\% probability of profit.}} Only \$21 expected --- consistent with efficient markets.
+
+\end{frame}
+
+
+% 18. CONCLUSION
+\begin{frame}{Conclusion}
+
+\textbf{What we built:} A complete pairs trading pipeline using cointegration testing, Kalman Filter, FFT optimization, backtesting, and a live simulation.
+
+\vspace{0.8em}
+\textbf{Key findings:}
+\begin{itemize}
+    \item Kalman Filter Sharpe = 0.521 vs Rolling OLS Sharpe = 0.347 --- 50\% better
+    \item FFT-identified 15-day window gives 5$\times$ better performance than arbitrary 63-day window
+    \item Optimal $\delta = 10^{-6}$ --- XOM/CVX hedge ratio changes very slowly
+    \item Signal rate 4.8\% matches theoretical 5\% from normal distribution
+\end{itemize}
+
+\vspace{0.8em}
+\textbf{Key insight:} Cointegration is necessary but not sufficient. XOM/CVX works because both stocks share the same economic driver. JPM/BAC passes the statistical test but loses money --- economics matters as much as statistics.
+
+\vspace{0.8em}
+\textbf{Honest result:} USO/BNO makes only \$21 expected profit on \$10,000. Pairs trading is not a money machine --- its value is consistent, low-risk returns that do not depend on market direction.
+
+\end{frame}
+
+% 19. THANK YOU
+\begin{frame}
+\begin{center}
+\vspace{2.5cm}
+{\Huge \textbf{Thank You}}\\[1.5em]
+{\LARGE Questions?}
+\end{center}
+\end{frame}
+
+\end{document}

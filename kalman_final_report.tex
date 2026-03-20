@@ -1,0 +1,711 @@
+\documentclass[12pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{natbib}
+
+\doublespacing
+
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    language=Python,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+}
+
+\newtheorem{remark}{Remark}
+
+\title{
+    \vspace{-1cm}
+    \Large\textbf{Recursive Parameter Estimation Using the Kalman Filter:\\
+    A Numerical Approach to Pairs Trading}\\[0.5em]
+    \large PHYS3450 Numerical Methods --- Final Project
+}
+\author{Kevin Lin}
+\date{Winter Quarter 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+% ── MOTIVATION ────────────────────────────────────────────────────────────────
+\section*{Motivation}
+
+I chose this topic because of the 2015 film \textit{The Big Short}.
+Watching it made me curious about how people use math to find patterns
+in financial markets that others miss.
+
+This got me thinking --- can the numerical methods we learned in class
+actually be applied to something like trading? I started researching and
+found pairs trading, which is a strategy that does not try to predict
+whether the market goes up or down. Instead, it looks at the relationship
+between two related stocks and trades when that relationship temporarily
+breaks down.
+
+What I found most interesting is that the Kalman Filter --- the main
+algorithm in this project --- was originally invented for NASA rocket
+navigation in 1960. The fact that the same recursive algorithm used to
+guide a spacecraft can also be used to track a financial relationship
+between two oil companies is what made this project exciting to me.
+It is a good example of how numerical methods show up in unexpected places.
+
+\newpage
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+
+Pairs trading is a market-neutral strategy that exploits the statistical
+relationship between two correlated assets. Rather than betting on market
+direction, it profits when a historically stable relationship temporarily
+breaks down and then reverts to normal.
+
+The traditional approach uses Ordinary Least Squares (OLS) regression
+to estimate the hedge ratio --- how many units of one stock are needed
+to hedge the other. However, OLS assumes this relationship is constant
+over time, which is unrealistic over periods of several years.
+
+This project applies the \textbf{Kalman Filter} to estimate a
+time-varying hedge ratio recursively. We apply this to three pairs:
+ExxonMobil/Chevron (XOM/CVX), Coca-Cola/PepsiCo (KO/PEP), and
+JPMorgan/Bank of America (JPM/BAC), and extend the analysis to a
+live simulation using oil ETFs USO/BNO.
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Pipeline Overview}
+
+\begin{center}
+\begin{tabular}{clp{7cm}}
+\toprule
+Step & What we do & Why \\
+\midrule
+1 & Data download \& preprocessing & Real oil market data \\
+2 & Cointegration screening & Must pass before trading \\
+3 & Rolling OLS baseline & Benchmark to beat \\
+4 & Kalman Filter & Main algorithm \\
+5 & FFT Analysis & Justify window choice \\
+6 & Signal generation & Entry/exit rules \\
+7 & Backtesting & Measure performance \\
+8 & Live demo (USO/BNO) & Real world application \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Data Download and Preprocessing}
+
+We download daily closing prices for all pairs from Yahoo Finance using
+the \texttt{yfinance} library for the period January 2012 to
+December 2019. All prices are converted to log prices:
+\begin{equation}
+    p_t^{(i)} = \ln\left(S_t^{(i)}\right), \quad i \in \{\text{XOM}, \text{CVX}\}
+\end{equation}
+
+Working in log space ensures log returns are approximately normally
+distributed and prevents negative predicted prices.
+
+An important practical issue encountered in this project: Yahoo Finance
+retroactively adjusts historical prices whenever a company pays a new
+dividend. This means the same historical date can have a different
+adjusted price today than it had in 2019. We resolve this by using
+raw closing prices (\texttt{Close}) instead of adjusted prices
+(\texttt{Adj Close}), which are immutable historical values.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig1_log_prices.png}
+\caption{Log prices of XOM and CVX (2012--2019). Both series trend
+upward and move together, but are individually non-stationary.
+This motivates testing whether their \textit{difference} (spread)
+is stationary.}
+\label{fig:logprices}
+\end{figure}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Cointegration Screening}
+Before building any strategy, we must verify the pair is statistically
+tradeable.
+
+\textbf{Stationarity} means a time series bounces around a fixed mean
+and never drifts away permanently. A stock price alone is NOT stationary
+--- it can go up or down forever with no guaranteed return to any level.
+
+\textbf{Cointegration} means that while two individual price series are
+each non-stationary on their own, their \textit{combination} (the spread)
+IS stationary. In other words, the two stocks may each wander randomly,
+but they always come back to each other.
+
+Think of it like two dogs on a leash walking together. Each dog wanders
+left and right randomly --- non-stationary on its own. But the distance
+between them (the spread) stays bounded because the leash pulls them back
+together. That distance is stationary.
+
+This is exactly what we need for pairs trading: we do not care where
+XOM or CVX go individually. We only care that the gap between them
+keeps coming back to normal so we can profit from it.
+
+Then, we apply the \textbf{Engle--Granger test} with null hypothesis of no
+cointegration. A p-value below 0.05 rejects the null and confirms the
+pair is suitable for pairs trading.
+
+\begin{table}[H]
+\centering
+\caption{Cointegration Screening Results (2012--2019)}
+\begin{tabular}{lcc}
+\toprule
+Pair & Coint p-value & Pass? \\
+\midrule
+XOM/CVX & 0.044 & \checkmark \\
+KO/PEP  & 0.182 & $\times$ \\
+JPM/BAC & 0.211 & $\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+XOM/CVX is the only pair that passes at the 5\% significance level,
+confirming it as our primary trading pair. KO/PEP and JPM/BAC fail ---
+trading non-cointegrated pairs has no statistical basis for mean reversion.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Rolling OLS Baseline}
+
+As a benchmark, we estimate the hedge ratio using rolling OLS over a
+window of $w$ trading days. At each time $t$:
+\begin{equation}
+    \hat{\beta}_t^{\text{OLS}} =
+    \frac{\sum_{\tau=t-w}^{t-1}(x_\tau - \bar{x})(y_\tau - \bar{y})}
+    {\sum_{\tau=t-w}^{t-1}(x_\tau - \bar{x})^2}
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $x_\tau$ = XOM log price on day $\tau$
+    \item $y_\tau$ = CVX log price on day $\tau$
+    \item $\bar{x}, \bar{y}$ = average XOM and CVX price over the window
+    \item $w$ = window size (how many past days we look at)
+    \item $\hat{\beta}_t$ = our estimate of the hedge ratio on day $t$
+\end{itemize}
+Thus, this means the numerator measures how much XOM and CVX move
+together. The denominator measures how much XOM moves
+on its own. Dividing them gives the ratio --- for every \$1
+XOM moves, CVX is expected to move $\hat{\beta}$ dollars.
+
+Therefore, we test four window sizes: $w \in \{63, 126, 189, 252\}$ days,
+corresponding to one through four quarters.
+
+\begin{table}[H]
+\centering
+\caption{Rolling OLS Beta Statistics by Window Size}
+\begin{tabular}{lcccc}
+\toprule
+Window & Mean Beta & Std Beta & Lag (days) & First Valid Date \\
+\midrule
+63  (1Q) & 0.955 & 0.485 & 63  & 2012-04-03 \\
+126 (2Q) & 0.956 & 0.508 & 126 & 2012-07-03 \\
+189 (3Q) & 0.979 & 0.494 & 189 & 2012-10-02 \\
+252 (1Y) & 0.978 & 0.523 & 252 & 2013-01-04 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The standard deviation of beta is nearly identical across all four
+windows ($\approx 0.49$--$0.52$). This confirms the instability is
+driven by genuine time variation in the XOM/CVX relationship, not
+estimation noise. No window size is clearly superior ---
+motivating the Kalman Filter, which eliminates the arbitrary window choice.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig2_rolling_ols.png}
+\caption{Rolling OLS beta across four window sizes (63, 126, 189, 252
+days). All windows show similar instability with standard deviation
+$\approx 0.49$--$0.52$, confirming that no window size is clearly
+superior and motivating the Kalman Filter approach.}
+\label{fig:rollingols}
+\end{figure}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Kalman Filter: Mathematical Formulation}
+
+\subsection{State-Space Model}
+
+We model the hedge ratio as a latent state that evolves over time.
+
+\textbf{Observation equation:}
+\begin{equation}
+    y_t = H_t \theta_t + v_t, \qquad v_t \sim \mathcal{N}(0, R)
+    \label{eq:obs}
+\end{equation}
+
+where $y_t$ is the CVX log price, $H_t = [1, x_t]$ is the observation
+matrix (time-varying because $x_t$ changes every day), and
+$\theta_t = [\alpha_t, \beta_t]^\top$ is the state vector we want to track.
+
+\textbf{State transition equation:}
+\begin{equation}
+    \theta_t = \theta_{t-1} + w_t, \qquad w_t \sim \mathcal{N}(0, Q)
+    \label{eq:trans}
+\end{equation}
+
+The state follows a \textbf{random walk} --- beta is expected to stay
+the same each day but is allowed to drift by a small random amount.
+
+\textbf{Noise parameters:}
+\begin{equation}
+    Q = \frac{\delta}{1 - \delta} I_2, \qquad R = \text{Var}(\Delta y_t)
+\end{equation}
+
+where $\delta \in (0,1)$ controls how fast beta can change.
+Small $\delta$ means beta changes slowly (approaches OLS);
+large $\delta$ means beta changes quickly.
+
+\subsection{Filter Recursion}
+
+At each timestep the filter alternates between two steps:
+
+\textbf{Predict step:}
+\begin{align}
+    \hat{\theta}_{t|t-1} &= \hat{\theta}_{t-1|t-1} \\
+    P_{t|t-1} &= P_{t-1|t-1} + Q
+\end{align}
+
+\textbf{Update step:}
+\begin{align}
+    e_t &= y_t - H_t \hat{\theta}_{t|t-1} \quad \text{(innovation)} \\
+    S_t &= H_t P_{t|t-1} H_t^\top + R \quad \text{(innovation variance)} \\
+    K_t &= P_{t|t-1} H_t^\top / S_t \quad \text{(Kalman gain)} \\
+    \hat{\theta}_{t|t} &= \hat{\theta}_{t|t-1} + K_t e_t \\
+    P_{t|t} &= (I - K_t H_t) P_{t|t-1}
+\end{align}
+
+The Kalman gain $K_t$ determines how much to trust new observations
+versus the prior belief. When $K_t \to 1$, the filter trusts new data
+fully. When $K_t \to 0$, it ignores new data and keeps its prior estimate.
+
+\subsection{Euler's Method}
+
+Euler's method steps forward recursively:
+\begin{equation}
+    \theta_{n+1} = \theta_n + h \cdot f(\theta_n, t)
+\end{equation}
+
+The Kalman update has the same structure:
+\begin{equation}
+    \hat{\theta}_{t|t} = \hat{\theta}_{t|t-1} + K_t \cdot e_t
+\end{equation}
+
+where $e_t$ plays the role of the derivative $f(\theta_n, t)$ and
+$K_t$ plays the role of the step size $h$. Both algorithms step forward
+using current state and correct using new information. The key difference
+is that $K_t$ adapts automatically while $h$ in Euler is fixed.
+
+\subsection{Taylor Series}
+
+The observation model $y_t = H_t \theta_t + v_t$ is linear in $\theta_t$.
+For nonlinear observation functions $y_t = h(\theta_t) + v_t$,
+the \textbf{Extended Kalman Filter} linearizes using a first-order
+Taylor expansion around the current estimate:
+\begin{equation}
+    h(\theta_t) \approx h(\hat{\theta}_{t|t-1}) +
+    \frac{\partial h}{\partial \theta}\bigg|_{\hat{\theta}_{t|t-1}}
+    (\theta_t - \hat{\theta}_{t|t-1})
+\end{equation}
+
+This is exactly the Taylor series linearization from class.
+In our application, $h(\theta_t) = \alpha_t + \beta_t x_t$ is already
+linear, so no approximation is needed.
+
+
+\subsection{Delta Sensitivity Analysis}
+
+We sweep $\delta$ to find the optimal parameter:
+
+\begin{table}[H]
+\centering
+\caption{Kalman Filter Performance vs.\ $\delta$}
+\begin{tabular}{lccc}
+\toprule
+$\delta$ & Sharpe Ratio & Ann.\ Return & Trades \\
+\midrule
+$10^{-6}$ & \textbf{0.521} & 3.81\% & 166 \\
+$10^{-5}$ & 0.21  & 2.1\%  & 148 \\
+$10^{-4}$ & $-0.21$ & $-0.9\%$ & 160 \\
+$10^{-3}$ & $-0.26$ & $-1.1\%$ & 148 \\
+$10^{-2}$ & $-0.23$ & $-1.1\%$ & 146 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The optimal delta is $10^{-6}$, confirming that the XOM/CVX hedge ratio
+changes very slowly over time.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig3_kf_vs_ols_beta.png}
+\caption{Hedge ratio estimated by Kalman Filter (blue) vs Rolling OLS
+(orange dashed). The Kalman Filter produces a smooth, slowly-drifting
+beta that never goes negative, unlike Rolling OLS which spikes
+erratically due to its fixed window.}
+\label{fig:kfbeta}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig4_zscore.png}
+\caption{KF z-score with entry thresholds at $\pm 2$ (red/green dashed
+lines). The z-score crosses $\pm 2$ on 4.8\% of trading days, closely
+matching the theoretical 5\% expected under a standard normal
+distribution.}
+\label{fig:zscore}
+\end{figure}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Fourier Analysis: Optimal Window Selection}
+
+\subsection{Discrete Fourier Transform on the Spread}
+
+We apply the DFT to identify the dominant mean-reversion frequency:
+\begin{equation}
+    Z_k = \sum_{t=0}^{T-1} e_t \cdot e^{-2\pi i k t / T}
+\end{equation}
+
+The power spectrum $|Z_k|^2$ reveals which frequencies dominate.
+For XOM/CVX, the FFT identifies a \textbf{dominant cycle of 15 trading
+days} --- the spread takes approximately 3 weeks to complete one
+mean-reversion cycle.
+
+\subsection{15-day vs 63-day Window Comparison}
+
+Using the FFT-suggested 15-day window versus the arbitrary 63-day window:
+
+\begin{table}[H]
+\centering
+\caption{Window Comparison: FFT-Suggested vs Arbitrary}
+\begin{tabular}{lcccc}
+\toprule
+Window & Sharpe & Max Drawdown & Signals & Justified by \\
+\midrule
+15 days (FFT) & \textbf{0.521} & $-15.32\%$ & 118 & FFT analysis \\
+63 days (arbitrary) & 0.104 & $-21.78\%$ & 125 & Arbitrary choice \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The FFT-suggested window achieves a Sharpe ratio 5x higher than the
+arbitrary window. This demonstrates that Fourier analysis provides a
+mathematically principled basis for parameter selection, replacing
+guesswork with data-driven reasoning.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig6_fft.png}
+\caption{FFT power spectrum of the Kalman Filter spread. The dominant
+frequency corresponds to a 15-day cycle (red dashed line). The 63-day
+window frequency (orange) is misaligned with the actual mean-reversion
+frequency, explaining its inferior performance.}
+\label{fig:fft}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig7_fft_comparison.png}
+\caption{Cumulative PnL comparison: FFT-suggested 15-day window
+(Sharpe = 0.521, blue) vs arbitrary 63-day window (Sharpe = 0.104,
+orange). The FFT window achieves 5x better risk-adjusted returns,
+validating the Fourier-based parameter selection approach.}
+\label{fig:fftcomp}
+\end{figure}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Error Metrics: Static OLS vs Rolling OLS vs Kalman Filter}
+
+We compare prediction accuracy of all three methods on XOM/CVX log prices:
+
+\begin{table}[H]
+\centering
+\caption{Error Metrics: Predicting CVX Log Price (2012--2019)}
+\begin{tabular}{lcccc}
+\toprule
+Method & MSE & RMSE & MAE & MAPE (\%) \\
+\midrule
+Static OLS    & 0.006361 & 0.079756 & 0.063617 & 6.5991 \\
+Rolling OLS   & 0.004123 & 0.064209 & 0.050479 & 5.1569 \\
+Kalman Filter & 0.004216 & 0.064927 & \textbf{0.048602} & \textbf{4.9268} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Kalman Filter wins on MAE and MAPE --- the metrics that measure
+consistent everyday accuracy. Rolling OLS wins on MSE and RMSE because
+it fits recent observations closely including noise (overfitting).
+For trading purposes, consistent accuracy (MAE/MAPE) matters more than
+minimizing occasional large errors (MSE/RMSE).
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Signal Generation}
+
+We generate trading signals from the z-score of the spread:
+\begin{equation}
+    z_t = \frac{e_t - \mu_t}{\sigma_t}
+\end{equation}
+
+where $\mu_t$ and $\sigma_t$ are the rolling mean and standard deviation
+over 15 days (FFT-suggested window).
+
+Trading rules:
+\begin{itemize}
+    \item If $z < -2$: \textbf{Long} the spread --- Buy CVX, Sell XOM
+    \item If $z > +2$: \textbf{Short} the spread --- Sell CVX, Buy XOM
+    \item If $|z| < 0.5$: \textbf{Exit} --- close the position
+\end{itemize}
+
+The threshold $\pm 2$ is mathematically justified: under a standard
+normal distribution, $P(|z| > 2) = 4.6\%$, matching our observed
+4.8\% of days generating signals. We use \texttt{z.shift(1)} ---
+yesterday's z-score to execute today's trade --- to avoid lookahead bias.
+
+\subsection{Optimal Threshold Derivation}
+
+If the spread is normally distributed, $z_t \sim \mathcal{N}(0,1)$.
+The probability of a signal at threshold $k$ is:
+\begin{equation}
+    P(|z_t| > k) = 2(1 - \Phi(k))
+\end{equation}
+
+The expected profit per trade uses the Mills ratio:
+\begin{equation}
+    \mu(k) = \mathbb{E}[z_t \mid z_t > k] = \frac{\phi(k)}{1 - \Phi(k)}
+\end{equation}
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$k$ & $P(|z|>k)$ & Expected signals (2012--2019) & $\mu(k)$ \\
+\midrule
+1   & 32\%  & 644 & 1.525 \\
+\textbf{2} & \textbf{4.6\%} & \textbf{93} & \textbf{2.369} \\
+3   & 0.3\%  & 6   & 3.282 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+$k = 2$ balances signal quality against trade frequency after
+accounting for transaction costs.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Backtesting}
+
+\subsection{PnL Formula}
+
+Daily profit and loss:
+\begin{equation}
+    \text{PnL}_t = \text{pos}_{t-1} \times
+    (\Delta y_t - \hat{\beta}_{t-1} \cdot \Delta x_t)
+    - |\Delta \text{pos}_t| \times \frac{5}{10{,}000}
+\end{equation}
+
+where $\Delta y_t = y_t - y_{t-1}$ and $\Delta x_t = x_t - x_{t-1}$
+are daily log returns, and 5 basis points transaction cost is deducted
+whenever the position changes.
+
+\subsection{Performance Metrics}
+
+\begin{equation}
+    \text{Sharpe Ratio} = \frac{\bar{\pi} \times 252}{\sigma_\pi \times \sqrt{252}}
+\end{equation}
+
+\begin{equation}
+    \text{Max Drawdown} = \min_t \left(\text{CumPnL}_t -
+    \max_{\tau \leq t} \text{CumPnL}_\tau \right)
+\end{equation}
+
+\subsection{Results}
+
+\begin{table}[H]
+\centering
+\caption{Strategy Performance Comparison (XOM/CVX, 2012--2019, TC = 5 bps)}
+\begin{tabular}{lcccc}
+\toprule
+Method & Ann.\ Return & Ann.\ Vol & Sharpe & Max Drawdown \\
+\midrule
+Kalman Filter ($\delta=10^{-6}$) & \textbf{3.81\%} & \textbf{7.30\%} & \textbf{0.521} & $-15.32\%$ \\
+Rolling OLS ($w=63$)             & 3.66\% & 10.55\% & 0.347 & $-25.18\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Kalman Filter achieves a 50\% higher Sharpe ratio (0.521 vs 0.347)
+and a much smaller maximum drawdown ($-15\%$ vs $-25\%$). Both strategies
+generate similar returns, but the Kalman Filter does so with significantly
+lower volatility and risk --- the hallmark of a superior hedge ratio estimator.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig5_pnl.png}
+\caption{Cumulative PnL: Kalman Filter (blue, Sharpe = 0.521) vs
+Rolling OLS (orange, Sharpe = 0.347). Both strategies generate similar
+total returns, but the Kalman Filter achieves this with lower volatility
+(7.30\% vs 10.55\%) and smaller drawdown ($-15\%$ vs $-25\%$).}
+\label{fig:pnl}
+\end{figure}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{All Three Pairs Summary}
+
+\begin{table}[H]
+\centering
+\caption{Kalman Filter Strategy: All Pairs ($\delta = 10^{-6}$, 2012--2019)}
+\begin{tabular}{lcccc}
+\toprule
+Pair & Coint p & Ann.\ Return & Sharpe & Max Drawdown \\
+\midrule
+XOM/CVX & 0.044 & 4.00\% & \textbf{0.628} & $-14.81\%$ \\
+KO/PEP  & 0.182 & $-1.03\%$ & $-0.193$ & $-19.57\%$ \\
+JPM/BAC & 0.073 & $-0.47\%$ & $-0.066$ & $-29.78\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+XOM/CVX is the only profitable pair --- the one that also passes
+cointegration screening. KO/PEP and JPM/BAC lose money, confirming that
+cointegration testing is a necessary prerequisite for pairs trading.
+
+An important insight: JPM/BAC passes cointegration but still loses money.
+This shows that cointegration is \textit{necessary but not sufficient}.
+XOM and CVX share a direct economic driver (global oil prices), making
+their spread more reliably mean-reverting than two banking stocks whose
+relationship is noisier and more structurally unstable.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Live Trading Simulation: USO/BNO}
+
+To demonstrate real-world applicability, we apply the strategy to
+USO (US Oil Fund, tracks WTI crude) and BNO (Brent Oil Fund, tracks
+Brent crude) --- two oil ETFs with a direct economic link.
+
+Advantages over XOM/CVX:
+\begin{itemize}
+    \item ETF prices have no dividend adjustments ---
+          raw prices are identical to adjusted prices,
+          eliminating the data quality issue
+    \item Cointegration p-value = 0.0109 (stronger than XOM/CVX)
+    \item Trades 24/7 with no market close
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{USO/BNO Live Strategy Results (\$10,000 starting capital, 2022--2026)}
+\begin{tabular}{ll}
+\toprule
+Metric & Value \\
+\midrule
+Total Profit       & \$7.06 \\
+Final Portfolio    & \$10,007.06 \\
+Ann.\ Return       & 0.02\% \\
+Sharpe Ratio       & 0.005 \\
+Max Drawdown       & $-\$896$ \\
+\# Trades (4 yrs) & 73 \\
+\midrule
+\multicolumn{2}{l}{\textit{Monte Carlo 1-Year Simulation (1000 runs)}} \\
+Expected Profit    & \$20.88 \\
+Best case (95th\%) & +\$1,011 \\
+Worst case (5th\%) & $-$\$1,031 \\
+Probability of profit & 53.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Live signal as of March 9, 2026:}
+\begin{itemize}
+    \item Current z-score: $-1.361$
+    \item Signal: \textbf{FLAT --- No trade}
+    \item Interpretation: spread is slightly below normal but not
+          extreme enough ($|z| < 2$) to justify entry
+\end{itemize}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Conclusions and Limitations}
+
+\subsection{Key Findings}
+
+\begin{enumerate}
+    \item \textbf{Cointegration is necessary but not sufficient.}
+          XOM/CVX passes both cointegration tests and generates profit.
+          JPM/BAC passes the test but loses money --- economic intuition
+          about why two assets are related matters as much as the
+          statistical test.
+
+    \item \textbf{The Kalman Filter outperforms Rolling OLS} on every
+          risk-adjusted metric: Sharpe 0.521 vs 0.347, and max drawdown
+          $-15\%$ vs $-25\%$. It achieves this by continuously adapting
+          the hedge ratio instead of using a fixed lookback window.
+
+    \item \textbf{FFT analysis improves parameter selection.}
+          The arbitrary 63-day window gives Sharpe 0.104. The
+          FFT-identified 15-day window gives Sharpe 0.521 --- a 5x
+          improvement. Fourier analysis replaces guesswork with
+          mathematically justified parameter selection.
+
+    \item \textbf{Delta tuning is critical.} The optimal delta for
+          XOM/CVX is $10^{-6}$, confirming the hedge ratio changes
+          very slowly. Larger delta values cause overtrading and
+          negative Sharpe ratios.
+\end{enumerate}
+
+\subsection{Limitations}
+
+\begin{itemize}
+    \item No bid-ask spread or slippage --- real execution costs are higher
+    \item Parameters tuned on the same data used for backtesting (in-sample)
+    \item The USO/BNO live simulation shows near-zero profit, consistent
+          with the Efficient Market Hypothesis for highly liquid ETF pairs
+    \item Data quality issues: adjusted prices change retroactively
+          with each new dividend, affecting cointegration test results
+\end{itemize}
+
+% ── REFERENCES ────────────────────────────────────────────────────────────────
+\bibliographystyle{plainnat}
+\begin{thebibliography}{99}
+
+\bibitem[Kalman(1960)]{kalman1960}
+Kalman, R.~E. (1960).
+A new approach to linear filtering and prediction problems.
+\textit{Journal of Basic Engineering}, 82(1):35--45.
+
+\bibitem[Engle and Granger(1987)]{engle1987}
+Engle, R.~F. and Granger, C.~W.~J. (1987).
+Co-integration and error correction: Representation, estimation, and testing.
+\textit{Econometrica}, 55(2):251--276.
+
+\bibitem[Gatev et al.(2006)]{gatev2006}
+Gatev, E., Goetzmann, W.~N., and Rouwenhorst, K.~G. (2006).
+Pairs trading: Performance of a relative-value arbitrage rule.
+\textit{Review of Financial Studies}, 19(3):797--827.
+
+\bibitem[Welch and Bishop(2006)]{welch2006}
+Welch, G. and Bishop, G. (2006).
+An introduction to the Kalman filter.
+Technical Report TR 95-041, University of North Carolina.
+
+\bibitem[Elliott et al.(2005)]{elliott2005}
+Elliott, R.~J., van der Hoek, J., and Malcolm, W.~P. (2005).
+Pairs trading.
+\textit{Quantitative Finance}, 5(3):271--276.
+
+\end{thebibliography}
+
+\end{document}

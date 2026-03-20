@@ -1,0 +1,358 @@
+\documentclass[12pt]{article}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+
+\geometry{margin=1in}
+\pgfplotsset{compat=1.18}
+
+\title{PHYS 1211-05 Mechanics Laboratory \\ Lab 4 Part II: Moment of Inertia}
+\author{Kevin Lin \\ \small LAB PARTNERS: Noah Ojerio, Nathan Ojerio}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+In rotational motion, objects resist changes to their spinning the same way objects 
+in linear motion resist changes to their speed. In linear motion, mass determines 
+how hard it is to accelerate an object. In rotational motion, the equivalent 
+quantity is the \textit{moment of inertia}, which depends not just on how much mass 
+an object has, but on where that mass is located relative to the axis of rotation.
+
+The purpose of this experiment is to investigate how the moment of inertia changes 
+as a function of the radial distance $R$ of two masses from the axis of rotation. 
+A rotating rod with two adjustable masses was used to measure the moment of inertia 
+at several different values of $R$. By applying a known torque to the system and 
+measuring the resulting angular acceleration, the moment of inertia was determined 
+experimentally using Newton's Second Law for rotation.
+
+\section{Theory}
+
+The rotational analog of Newton's Second Law states that the net torque acting on a system is equal 
+to the moment of inertia multiplied by the angular acceleration
+
+\begin{equation}
+\tau = I\alpha
+\end{equation}
+
+where $\tau$ is the net torque, $I$ is the moment of inertia, and $\alpha$ is the angular acceleration.
+
+In this experiment, torque is produced by a hanging mass attached to a string wrapped around a pulley. 
+The gravitational force acting on the hanging mass is
+
+\begin{equation}
+F = mg
+\end{equation}
+
+As the mass accelerates downward, the tension in the string becomes
+
+\begin{equation}
+T = m(g-a)
+\end{equation}
+
+where $a$ is the linear acceleration of the mass.
+
+The torque applied to the rotating system is therefore
+
+\begin{equation}
+\tau = Tr
+\end{equation}
+
+where $r$ is the radius of the pulley.
+
+Substituting Eq. (3) into Eq. (4) gives
+
+\begin{equation}
+\tau = mr(g-a)
+\end{equation}
+
+The linear acceleration of the hanging mass is related to the angular acceleration by
+
+\begin{equation}
+a = r\alpha
+\end{equation}
+
+Substituting this into the torque expression yields
+
+\begin{equation}
+\tau = mr(g-r\alpha)
+\end{equation}
+
+Using Newton's rotational law (Eq. 1) we obtain
+
+\begin{equation}
+I\alpha = mr(g-r\alpha)
+\end{equation}
+
+Solving for the moment of inertia gives
+
+\begin{equation}
+I = \frac{mr(g-r\alpha)}{\alpha}
+\end{equation}
+
+This equation allows the moment of inertia of the system to be calculated experimentally from 
+measurements of angular acceleration.
+
+\section{Experimental Setup}
+The apparatus consisted of a rotating rod mounted on a rotary motion sensor. Two 
+identical masses were attached symmetrically to the rod at adjustable distances 
+from the axis of rotation. A string was wrapped around a pulley connected to the 
+rotor and attached to a hanging mass. When the hanging mass was released, gravity 
+produced a torque on the system and caused the rod to rotate. Angular velocity was 
+measured using Logger Pro, and the angular acceleration was determined from the 
+slope of the angular velocity versus time graph.
+
+\section{Procedure}
+
+A rotary motion sensor was mounted to the lab apparatus with a rod attached that 
+could rotate freely about its center. Two identical sliding masses were placed on 
+the rod symmetrically on opposite sides of the rotation axis so that the system 
+remained balanced during rotation. To ensure symmetry, the distance from each mass 
+to the end of the rod was matched on both sides using a ruler.
+
+The distance $R$ from the rotation axis to the center of each mass was determined 
+by measuring the full distance $2R$ between the two masses and dividing by two, 
+as illustrated in Figure 1. This technique reduces the uncertainty in $R$ compared 
+to measuring each side independently.
+
+A string was wrapped around the largest pulley on the rotary motion sensor and 
+connected to a small hanging mass $m$, which provided the torque needed to rotate 
+the system when released. Data collection was started in Logger Pro and the hanging 
+mass was released, causing the rod to rotate. The angular acceleration $\alpha$ 
+was determined from the slope of the angular velocity versus time graph.
+
+The distance $R$ was varied across five trials, and the moment of inertia $I$ was 
+calculated for each trial using Newton's Second Law for rotation:
+
+\begin{equation}
+    I = \frac{mr(g - r\alpha)}{\alpha}
+\end{equation}
+
+\begin{figure}[h]
+    \centering
+    % insert your diagram here
+    \includegraphics[width=0.6\textwidth]{/Users/kevinlin/Desktop/procedure.png}
+    \caption{Experimental setup showing the rotating rod with two masses $M$ 
+    separated by distance $2R$, mounted on a rotary motion sensor. A hanging 
+    mass $m$ connected via string over the pulley provides the driving torque.}
+    \label{fig:setup}
+\end{figure}
+
+\newpage
+\section{Data}
+
+\subsection*{Raw and Calculated Data}
+
+The following constants were measured with their uncertainties:
+
+\begin{itemize}
+    \item Hanging mass ($m$): $0.0035 \pm 0.0001$ kg
+    \item Combined mass of sliding weights ($M$): $0.165 \pm 0.001$ kg
+    \item Mass of rod ($M_\text{rod}$): $0.041 \pm 0.001$ kg
+    \item Length of rod ($L$): $0.381 \pm 0.001$ m
+    \item Pulley radius ($r$): $0.024 \pm 0.0005$ m
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Measured and Calculated Rotational Data}
+\begin{tabular}{ccccc}
+\toprule
+Trial & $R \pm 0.001$ (m) & $R^2 \pm 0.0003$ (m$^2$) & 
+$\alpha \pm 0.005$ (rad/s$^2$) & $I \pm 0.05\times10^{-3}$ (kg$\cdot$m$^2$) \\
+\midrule
+1 & 0.168 & 0.0280 & 1.476 & $5.4\times10^{-3}$ \\
+2 & 0.148 & 0.0219 & 1.813 & $4.39\times10^{-3}$ \\
+3 & 0.128 & 0.0164 & 2.343 & $3.39\times10^{-3}$ \\
+4 & 0.108 & 0.0117 & 3.09  & $2.57\times10^{-3}$ \\
+5 & 0.088 & 0.0077 & 4.131 & $1.91\times10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent A sample calculation for Trial 1 is shown below:
+
+\begin{equation*}
+I = \frac{mr(g - r\alpha)}{\alpha}
+\end{equation*}
+
+\begin{equation*}
+I = \frac{(0.0035\;\text{kg})(0.024\;\text{m})(9.8\;\text{m/s}^2 
+- (0.024\;\text{m})(1.476\;\text{rad/s}^2))}{1.476\;\text{rad/s}^2}
+\end{equation*}
+
+\begin{equation*}
+I = 5.4\times10^{-3}\;\text{kg}\cdot\text{m}^2
+\end{equation*}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=13cm,
+    height=9cm,
+    xlabel={$R^2$ (m$^2$)},
+    ylabel={$I$ (kg$\cdot$m$^2$)},
+    xmin=0.006, xmax=0.030,
+    ymin=0.0015, ymax=0.0060,
+    xtick={0.008,0.010,0.012,0.014,0.016,0.018,0.020,0.022,0.024,0.026,0.028},
+    ytick={0.002,0.003,0.004,0.005},
+    grid=major,
+    grid style={line width=0.3pt, draw=gray!30},
+    tick label style={font=\small},
+    label style={font=\small},
+    legend pos=north west,
+    legend style={font=\small}
+]
+
+% Data points with error bars
+\addplot[
+    only marks,
+    mark=*,
+    mark size=2.5pt,
+    error bars/.cd,
+    y dir=both, y explicit,
+    x dir=both, x explicit
+]
+coordinates {
+    (0.0077, 0.00191) +- (0.0003, 0.00005)
+    (0.0117, 0.00257) +- (0.0003, 0.00005)
+    (0.0164, 0.00339) +- (0.0003, 0.00005)
+    (0.0219, 0.00439) +- (0.0003, 0.00005)
+    (0.0280, 0.00540) +- (0.0003, 0.00005)
+};
+\addlegendentry{Experimental data}
+
+% Best fit line: I = 0.1732*R^2 + 0.0005634
+\addplot[
+    domain=0.006:0.030,
+    samples=100,
+    thick,
+    black
+]
+{0.1732*x + 0.0005634};
+\addlegendentry{$I = (0.1732)R^2 + 5.634\times10^{-4}$}
+
+\end{axis}
+\end{tikzpicture}
+\caption{Moment of inertia $I$ plotted as a function of $R^2$. The linear fit 
+gives a slope of $0.1732 \pm 0.0016$ kg and a y-intercept of 
+$(5.634 \pm 3.05\times10^{-5})\ \text{kg}\cdot\text{m}^2$, 
+with a correlation coefficient of $0.9999$.}
+\label{fig:IvsR2}
+\end{figure}
+\section{Analysis}
+
+According to the theoretical model, the total moment of inertia of the system
+is the sum of the contributions from the two sliding masses and the rod:
+
+\begin{equation}
+    I = MR^2 + I_\text{rod}
+\end{equation}
+
+This predicts that a plot of $I$ versus $R^2$ should be linear, with the slope
+equal to the total mass of the sliding weights $M$ and the y-intercept equal to
+the moment of inertia of the rod $I_\text{rod}$. Figure~\ref{fig:IvsR2} shows
+this plot using the experimentally determined values, and confirms the expected
+linear relationship with a correlation coefficient of $0.9999$.
+
+\subsection*{Slope: Combined Mass of Sliding Weights}
+
+The slope of the linear fit corresponds physically to the combined mass $M$ of
+the two sliding weights. From the fit:
+
+\begin{equation}
+    M_\text{measured} = 0.1732 \pm 0.0016 \ \text{kg}
+\end{equation}
+
+The directly measured value of $M$ was $0.165 \pm 0.001$ kg. The percent
+difference between the two values is:
+
+\begin{equation}
+    \%\ \text{diff} = \frac{|0.1732 - 0.165|}{0.165} \times 100\% = 4.97\%
+\end{equation}
+
+The two values do not agree within their stated uncertainties, though the
+percent difference is small. This discrepancy is discussed further in the
+error analysis section.
+
+\subsection*{Y-Intercept: Moment of Inertia of the Rod}
+
+The y-intercept of the fit corresponds physically to $I_\text{rod}$, the moment
+of inertia of the rod alone. The measured intercept was:
+
+\begin{equation}
+    I_\text{rod,measured} = 5.634\times10^{-4} \pm 3.05\times10^{-5} 
+    \ \text{kg}\cdot\text{m}^2
+\end{equation}
+
+The theoretical value can be calculated using the formula for a thin uniform rod
+rotating about its center:
+
+\begin{equation}
+    I_\text{rod} = \frac{1}{12}M_\text{rod}L^2 
+    = \frac{1}{12}(0.041)(0.381)^2 = 4.960\times10^{-4} 
+    \ \text{kg}\cdot\text{m}^2
+\end{equation}
+
+The percent difference between the measured and theoretical values is:
+
+\begin{equation}
+    \%\ \text{diff} = \frac{|5.634\times10^{-4} - 4.960\times10^{-4}|}
+    {4.960\times10^{-4}} \times 100\% = 13.59\%
+\end{equation}
+
+The y-intercept shows a larger discrepancy than the slope. This is expected,
+as the y-intercept is more sensitive to systematic effects in the experimental
+setup, which are discussed in the error analysis.
+
+\section{Discussion}
+
+This experiment investigated how the moment of inertia of a rotating system
+depends on the radial distance of two masses from the axis of rotation. As
+shown in Figure~\ref{fig:IvsR2}, the data produced a strong linear relationship
+between $I$ and $R^2$, which is consistent with the theoretical model
+$I = MR^2 + I_\text{rod}$.
+
+The slope of the fit (see Figure~\ref{fig:IvsR2}) was $0.1732 \pm 0.0016$ kg,
+which is larger than the directly measured combined mass of $0.165 \pm 0.001$
+kg, giving a percent difference of $4.97\%$. This is likely because the sliding
+masses are not perfect point masses. They have a physical size, so their mass
+is spread out over a small volume rather than sitting at a single point. This
+means the actual moment of inertia of each mass is a little larger than $MR^2$,
+which pushes the slope above the expected value.
+
+The y-intercept from the fit (see Figure~\ref{fig:IvsR2}) was larger than the
+theoretical value of $I_\text{rod}$ by $13.59\%$. The theoretical formula
+$I_\text{rod} = \frac{1}{12}M_\text{rod}L^2$ assumes the rod is the only
+thing rotating, but in reality the clamps that hold the sliding masses are also
+attached to the rod and rotate with it. These clamps add extra rotational
+inertia that is not accounted for in the formula. Since the clamps stay in
+roughly the same position regardless of where the sliding masses are placed,
+their contribution does not change with $R$ and instead shows up as a higher
+y-intercept. This explains why the intercept had a bigger percent difference
+than the slope.
+
+\section{Conclusion}
+
+This experiment measured the moment of inertia of a rotating rod and two
+sliding masses as a function of radial distance $R$. As seen in
+Figure~\ref{fig:IvsR2}, the data confirmed a linear relationship between $I$
+and $R^2$, supporting the theoretical model $I = MR^2 + I_\text{rod}$.
+
+The slope of the fit gave a combined mass of $0.1732 \pm 0.0016$ kg, which
+agreed with the directly measured value of $0.165 \pm 0.001$ kg to within
+$4.97\%$. The y-intercept gave a rod moment of inertia of
+$5.634 \times 10^{-4}$ kg$\cdot$m$^2$, compared to the theoretical value of
+$4.960 \times 10^{-4}$ kg$\cdot$m$^2$, a difference of $13.59\%$. The slope
+matched the expected value more closely than the intercept, likely because the
+clamps holding the masses added extra rotational inertia that was not included
+in the theoretical formula for the rod.
+
+\end{document}

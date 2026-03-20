@@ -1,0 +1,218 @@
+\documentclass[12pt]{article}
+\usepackage{amsmath, amssymb, graphicx}
+\usepackage{geometry}
+\usepackage{float}
+\geometry{margin=1in}
+
+\title{Dynamic Pairs Trading with Cointegration and Kalman Filtering}
+\author{Kevin Lin}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+Pairs trading is a statistical arbitrage strategy that exploits temporary deviations between two economically linked assets. Instead of predicting market direction, the strategy focuses on deviations from a long-run equilibrium relationship. 
+\section{Stationarity and Intuition}
+
+A time series is stationary if its statistical properties (mean and variance) remain constant over time.
+
+\textbf{Analogy:}
+
+A stationary process is like a dog tied to a pole.  
+It can wander, but it always returns near the center.
+
+A non-stationary process is like a dog without a leash — it can drift infinitely far.
+
+In pairs trading, we want the \textbf{spread} to behave like the tied dog.
+
+Mathematically, we model the spread as:
+
+\[
+\epsilon_t = \phi \epsilon_{t-1} + u_t, \quad |\phi| < 1
+\]
+
+This is a stationary AR(1) process.
+
+\section{Cointegration Framework}
+
+Two non-stationary price series $X_t$ and $Y_t$ are cointegrated if:
+
+\[
+\epsilon_t = X_t - \beta Y_t
+\]
+
+is stationary.
+
+In the notebook implementation:
+
+\begin{itemize}
+    \item Engle–Granger regression estimates $\beta$
+    \item ADF test verifies stationarity (p-value < 0.05)
+\end{itemize}
+
+\section{Spread and Z-Score Construction}
+
+After estimating $\beta$, we compute:
+
+\[
+\epsilon_t = X_t - \beta Y_t
+\]
+
+Then standardize:
+
+\[
+z_t = \frac{\epsilon_t - \mu}{\sigma}
+\]
+
+\subsection*{Spread Example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{spread_plot.png}
+\caption{Example spread constructed from two cointegrated assets.}
+\end{figure}
+
+\subsection*{Z-Score Trading Signal}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{zscore_plot.png}
+\caption{Z-score of spread with trading thresholds.}
+\end{figure}
+
+Trading rule:
+
+\begin{itemize}
+    \item Long spread if $z_t < -2$
+    \item Short spread if $z_t > 2$
+    \item Exit when $z_t \rightarrow 0$
+\end{itemize}
+
+\section{Limitation of Static Hedge Ratio}
+
+The classical approach assumes $\beta$ is constant.
+
+However, real market relationships evolve over time.
+
+Economic regime changes, policy shifts, or company restructuring may alter equilibrium dynamics.
+
+Thus, we introduce a \textbf{time-varying hedge ratio}.
+
+\section{Kalman Filter Model}
+
+We assume:
+
+\[
+\beta_t = \beta_{t-1} + w_t
+\]
+
+\[
+X_t = \beta_t Y_t + v_t
+\]
+
+where:
+\begin{itemize}
+    \item $w_t \sim \mathcal{N}(0,Q)$ (process noise)
+    \item $v_t \sim \mathcal{N}(0,R)$ (measurement noise)
+\end{itemize}
+
+The Kalman filter operates in two steps:
+
+\textbf{Prediction:}
+\[
+\hat{\beta}_{t|t-1}
+\]
+
+\textbf{Update:}
+\[
+\hat{\beta}_{t|t} = \hat{\beta}_{t|t-1} + K_t (X_t - Y_t \hat{\beta}_{t|t-1})
+\]
+
+where $K_t$ is the Kalman gain.
+
+\subsection*{Dynamic Hedge Ratio Example}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{kalman_beta.png}
+\caption{Time-varying hedge ratio estimated via Kalman filter.}
+\end{figure}
+
+\textbf{Interpretation:}
+
+If markets are stable, the filter adjusts slowly.  
+If markets shift rapidly, the filter adapts faster.
+
+\section{Optimization Objective}
+
+We define:
+
+\[
+\text{Total Profit} = (\text{Profit per trade}) \times (\text{Trade frequency})
+\]
+
+From AR(1) theory:
+
+\begin{itemize}
+    \item Narrow thresholds → higher frequency, smaller profits
+    \item Wide thresholds → lower frequency, larger profits
+\end{itemize}
+
+Trade frequency relates to the \textbf{mean first-passage time} of a stationary AR(1) process.
+
+This creates a trade-off optimization problem.
+
+\section{Simulation of Cointegrated Pairs}
+
+To validate robustness, we simulate:
+
+\begin{align}
+X_t &= X_{t-1} + \eta_t \\
+\epsilon_t &= \phi \epsilon_{t-1} + u_t \\
+Y_t &= X_t - \epsilon_t
+\end{align}
+
+This controlled environment allows:
+
+\begin{itemize}
+    \item Testing static vs dynamic hedge ratios
+    \item Measuring Sharpe ratio improvements
+\end{itemize}
+
+\section{Project Completion Plan}
+
+To finish the project:
+
+\begin{enumerate}
+    \item Finalize rolling OLS baseline results
+    \item Implement full Kalman filter state-space model
+    \item Compare performance metrics:
+        \begin{itemize}
+            \item Sharpe ratio
+            \item Maximum drawdown
+            \item Trade frequency
+        \end{itemize}
+    \item Optimize entry threshold via AR(1) simulation
+    \item Conduct out-of-sample validation
+\end{enumerate}
+
+\section{Expected Contribution}
+
+This project contributes by:
+
+\begin{itemize}
+    \item Integrating cointegration testing with adaptive filtering
+    \item Connecting AR(1) theory to trading frequency optimization
+    \item Demonstrating improved robustness over static hedge ratio models
+\end{itemize}
+
+\section{Conclusion}
+
+Pairs trading relies fundamentally on stationarity and mean reversion.
+
+By combining econometric testing, stochastic process modeling, and Kalman filtering, this project constructs a dynamic and economically realistic statistical arbitrage framework.
+
+\end{document}

@@ -1,0 +1,393 @@
+\documentclass[12pt]{article}
+
+\usepackage[margin=0.5in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue
+}
+
+% ---------- Listings (Python) ----------
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{teal},
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{black!30},
+  breaklines=true
+}
+
+% ---------- Notation helpers ----------
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\R}{\mathbb{R}}
+
+\title{ }
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\section{Taylor expansion: the source of everything}
+We solve an IVP
+\[
+y'(t) = f(t,y(t)), \qquad y(t_0)=y_0.
+\]
+
+\subsection{Taylor expansion}
+Assume $y$ is smooth. Then for step size $h$:
+\[
+y(t_{n+1}) = y(t_n+h)=y(t_n)+h\,y'(t_n)+\frac{h^2}{2}y''(\xi_n)
+\]
+for some $\xi_n\in (t_n,t_n+h)$.
+
+Since $y'(t_n)=f(t_n,y(t_n))$, we get:
+\[
+y(t_{n+1}) = y(t_n)+h\,f(t_n,y(t_n))+\frac{h^2}{2}y''(\xi_n).
+\]
+
+\subsection{Consistency (oral script)}
+\textbf{Script:} ``A method is consistent if its one-step formula matches the ODE as $h\to 0$, i.e.\ the local truncation error $\to 0$ as $h\to 0$.''
+
+For Euler, the neglected term is $\frac{h^2}{2}y''(\xi)$ so it goes to $0$ as $h\to 0$.
+
+% ==========================================================
+\section{Forward Euler method}
+\subsection{Derivation from Taylor}
+Drop the $O(h^2)$ term in Taylor:
+\[
+\boxed{y_{n+1} = y_n + h\,f(t_n,y_n).}
+\]
+This is \textbf{Forward Euler}.
+
+\subsection{Pseudocode (memorize)}
+\begin{verbatim}
+y = y0
+t = t0
+repeat N times:
+    y = y + h*f(t,y)
+    t = t + h
+\end{verbatim}
+
+\subsection{Python (short, oral-friendly)}
+\begin{lstlisting}[language=Python]
+import numpy as np
+
+def euler(f, t0, y0, h, N):
+    t = t0
+    y = np.array(y0, dtype=float)  # works for scalar or vector
+    for _ in range(N):
+        y = y + h * f(t, y)
+        t = t + h
+    return y
+\end{lstlisting}
+
+% ==========================================================
+\section{Errors: LTE vs Global Error (GE)}
+\subsection{Definitions}
+Let $\Phi_h(t,y)$ be the one-step map of a method:
+\[
+y_{n+1} = \Phi_h(t_n,y_n).
+\]
+
+\textbf{Local truncation error (LTE):} start from the \emph{exact} value $y(t_n)$ and take one numerical step:
+\[
+\boxed{\tau_{n+1} := y(t_{n+1}) - \Phi_h(t_n, y(t_n)).}
+\]
+(Per-step defect.)
+
+\textbf{Global error (GE):} error of the computed solution at grid points:
+\[
+\boxed{e_n := y_n - y(t_n).}
+\]
+
+\subsection{Euler LTE is $O(h^2)$ (proof idea)}
+Euler step map is $\Phi_h(t,y)=y+h f(t,y)$.
+Then
+\[
+\tau_{n+1}=y(t_n+h)-\Big(y(t_n)+h f(t_n,y(t_n))\Big).
+\]
+Using Taylor:
+\[
+y(t_n+h)=y(t_n)+h f(t_n,y(t_n))+\frac{h^2}{2}y''(\xi_n),
+\]
+so
+\[
+\boxed{\tau_{n+1}=\frac{h^2}{2}y''(\xi_n)=O(h^2).}
+\]
+
+\subsection{Euler global error is $O(h)$ (standard proof sketch)}
+Assume $f$ is Lipschitz in $y$:
+\[
+\norm{f(t,u)-f(t,v)}\le L\norm{u-v}.
+\]
+Then one can derive the recursion (by subtracting exact vs numerical updates):
+\[
+\norm{e_{n+1}}\le (1+hL)\norm{e_n} + C h^2
+\]
+where $Ch^2$ bounds the LTE.
+Applying a discrete Gr\"onwall inequality yields
+\[
+\boxed{\max_{t_n\le T}\norm{e_n}\le K\,h, \quad \text{so GE is } O(h).}
+\]
+
+\subsection{Halving step size (oral script)}
+If GE $\approx C h$ (first-order), then
+\[
+E(h/2)\approx C(h/2)=\tfrac{1}{2}E(h).
+\]
+\textbf{Script:} ``Euler is first order, so halving $h$ should roughly halve the global error.''
+
+% ==========================================================
+\section{Runge--Kutta methods (RK2 and RK4)}
+\subsection{General idea}
+Use multiple ``slopes'' inside the interval and combine them:
+\[
+y_{n+1}=y_n + h\sum_{i} b_i k_i
+\]
+where $k_i = f(\text{time}, \text{predicted state})$.
+
+% -------------------------
+\subsection{RK2 (Heun / Explicit Trapezoid)}
+Stages:
+\[
+k_1=f(t_n,y_n),\qquad k_2=f(t_n+h,\,y_n+h k_1),
+\]
+Update:
+\[
+\boxed{y_{n+1}=y_n+\frac{h}{2}(k_1+k_2).}
+\]
+
+\textbf{Pseudocode:}
+\begin{verbatim}
+k1 = f(t, y)
+k2 = f(t+h, y + h*k1)
+y  = y + (h/2)*(k1 + k2)
+t  = t + h
+\end{verbatim}
+
+\textbf{Python step:}
+\begin{lstlisting}[language=Python]
+def rk2_step(f, t, y, h):
+    k1 = f(t, y)
+    k2 = f(t + h, y + h*k1)
+    return y + 0.5*h*(k1 + k2)
+\end{lstlisting}
+
+% -------------------------
+\subsection{RK4 (the classic)}
+Stages:
+\[
+\begin{aligned}
+k_1 &= f(t_n, y_n),\\
+k_2 &= f(t_n+\tfrac{h}{2},\, y_n+\tfrac{h}{2}k_1),\\
+k_3 &= f(t_n+\tfrac{h}{2},\, y_n+\tfrac{h}{2}k_2),\\
+k_4 &= f(t_n+h,\, y_n+h k_3).
+\end{aligned}
+\]
+Update:
+\[
+\boxed{y_{n+1}=y_n+\frac{h}{6}(k_1+2k_2+2k_3+k_4).}
+\]
+
+\textbf{Python step (short):}
+\begin{lstlisting}[language=Python]
+def rk4_step(f, t, y, h):
+    k1 = f(t, y)
+    k2 = f(t + 0.5*h, y + 0.5*h*k1)
+    k3 = f(t + 0.5*h, y + 0.5*h*k2)
+    k4 = f(t + h,     y + h*k3)
+    return y + (h/6.0)*(k1 + 2*k2 + 2*k3 + k4)
+\end{lstlisting}
+
+\subsection{Order (what to say)}
+\begin{itemize}[leftmargin=1.2em]
+\item Euler: LTE $O(h^2)$, global $O(h)$ (1st order).
+\item RK2: global $O(h^2)$ (2nd order).
+\item RK4: global $O(h^4)$ (4th order).
+\end{itemize}
+\textbf{Scaling rule:} order $p$ means $E(h/2)\approx E(h)/2^p$.
+
+\section{Riemann sums: left vs right (numerical integration)}
+Partition $[a,b]$ into $N$ subintervals, $\Delta x=(b-a)/N$.
+
+\subsection{Left sum}
+\[
+\boxed{L_N=\sum_{i=0}^{N-1} f(a+i\Delta x)\,\Delta x.}
+\]
+
+\subsection{Right sum}
+\[
+\boxed{R_N=\sum_{i=1}^{N} f(a+i\Delta x)\,\Delta x.}
+\]
+
+\subsection{Monotone function intuition}
+If $f$ is increasing: left underestimates, right overestimates.
+If $f$ is decreasing: left overestimates, right underestimates.
+
+\subsection{Python (short)}
+\begin{lstlisting}[language=Python]
+def left_riemann(f, a, b, dx):
+    N = int((b-a)/dx)
+    x_left = a + np.arange(N)*dx
+    return np.sum(f(x_left))*dx
+
+def right_riemann(f, a, b, dx):
+    N = int((b-a)/dx)
+    x_right = a + (np.arange(N)+1)*dx
+    return np.sum(f(x_right))*dx
+\end{lstlisting}
+
+% ==========================================================
+\section{Logistic map and chaos}
+\subsection{Logistic map}
+\[
+\boxed{x_{n+1}=r x_n(1-x_n).}
+\]
+Deterministic rule, but for some $r$ the behavior is chaotic.
+
+\subsection{What ``chaotic'' means (oral script)}
+\textbf{Script:} ``Chaotic means the system is deterministic but has \emph{sensitive dependence on initial conditions}: tiny differences (including rounding) grow rapidly, so long-term prediction becomes impossible.''
+
+\subsection{Why rounding/truncation changes everything}
+Computers store finite precision. Each step introduces a tiny perturbation:
+\[
+x_{n+1}^{\text{computed}} = f(x_n^{\text{computed}}) + \epsilon_n.
+\]
+In a chaotic regime, small errors $\epsilon_n$ are amplified, so the computed orbit can drift away.
+
+\subsection{Python: logistic map + truncation option}
+\begin{lstlisting}[language=Python]
+def logistic(x0, n, r, truncate=False):
+    x = np.zeros(n)
+    x[0] = x0
+    for i in range(1, n):
+        x[i] = r*x[i-1]*(1 - x[i-1])
+        if truncate:
+            x[i] = np.floor(10*x[i]) / 10  # truncate to 1 decimal place
+    return x
+\end{lstlisting}
+
+\subsection{Python: show sensitivity}
+\begin{lstlisting}[language=Python]
+r = 4.0
+n = 50
+xA = logistic(0.200000000000, n, r, truncate=False)
+xB = logistic(0.200000000001, n, r, truncate=False)
+# xA and xB start close, then separate quickly
+\end{lstlisting}
+
+% ==========================================================
+\section{Newton's method (scalar)}
+Solve $f(x)=0$.
+
+\subsection{Update formula}
+\[
+\boxed{x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)}.}
+\]
+
+\subsection{Pseudocode (memorize)}
+\begin{verbatim}
+x = x0
+repeat:
+    x_new = x - f(x)/f'(x)
+    stop if |x_new - x| small
+    x = x_new
+\end{verbatim}
+
+\subsection{Python (short)}
+\begin{lstlisting}[language=Python]
+def newton(f, df, x0, tol=1e-10, maxit=20):
+    x = float(x0)
+    for _ in range(maxit):
+        x_new = x - f(x)/df(x)
+        if abs(x_new - x) < tol:
+            return x_new
+        x = x_new
+    return x
+\end{lstlisting}
+
+\subsection{Convergence + failure (what to say)}
+\begin{itemize}[leftmargin=1.2em]
+\item If $f$ is smooth and $f'(\alpha)\neq 0$ (simple root) and $x_0$ is close, convergence is \textbf{quadratic}.
+\item Fails or behaves badly if $f'(x_n)\approx 0$ (division blows up), or if initial guess is far away.
+\end{itemize}
+
+% ==========================================================
+\section{Newton's method for systems (Jacobian)}
+Solve $F(z)=0$ where $F:\R^n\to\R^n$.
+
+\subsection{Jacobian}
+\[
+\boxed{J(z)_{ij}=\frac{\partial F_i}{\partial z_j}.}
+\]
+
+\subsection{Derivation from Taylor (core idea)}
+\[
+F(z+\delta)\approx F(z)+J(z)\delta.
+\]
+Set $F(z+\delta)=0$:
+\[
+\boxed{J(z)\delta=-F(z),\qquad z\leftarrow z+\delta.}
+\]
+
+\subsection{Pseudocode (memorize)}
+\begin{verbatim}
+z = z0
+repeat:
+    build F(z)
+    build J(z)
+    solve J(z)*delta = -F(z)
+    z = z + delta
+until ||delta|| small
+\end{verbatim}
+
+\subsection{Python skeleton}
+\begin{lstlisting}[language=Python]
+def newton_system(F, J, z0, tol=1e-10, maxit=20):
+    z = np.array(z0, dtype=float)
+    for _ in range(maxit):
+        delta = np.linalg.solve(J(z), -F(z))
+        z = z + delta
+        if np.linalg.norm(delta, np.inf) < tol:
+            break
+    return z
+\end{lstlisting}
+
+\subsection{Finite-difference Jacobian (if asked)}
+If you cannot compute $J$ analytically:
+\[
+\frac{\partial F_i}{\partial z_j}\approx \frac{F_i(z+h e_j)-F_i(z)}{h}.
+\]
+In code, perturb each component.
+
+% ==========================================================
+
+\subsection{What to comment (qualitative behavior)}
+\begin{itemize}[leftmargin=1.2em]
+\item Lorenz is chaotic for standard parameters: nearby initial conditions diverge quickly.
+\item Even with small truncation error per step, long-time trajectories can separate (chaos amplifies small differences).
+\end{itemize}
+
+% ==========================================================
+\section{Burgers' equation idea (if it comes up lightly)}
+If you discretize Burgers' PDE in time implicitly, you often get a nonlinear system $F(z)=0$ at each time step.
+Then you solve it with Newton:
+\[
+J(z)\delta=-F(z),\quad z\leftarrow z+\delta.
+\]
+Often $J$ is tridiagonal because each equation involves only neighbors $z_{j-1}, z_j, z_{j+1}$.
+
+% ==========================================================
+
+\end{document}

@@ -1,0 +1,73 @@
+\documentclass[12pt]{article}
+ 
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{setspace}
+\usepackage{float}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+ 
+\doublespacing
+ 
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue}
+ 
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    language=Python
+}
+ 
+\newtheorem{remark}{Remark}
+\newtheorem{proposition}{Proposition}
+ 
+% ── Suppress default maketitle ────────────────────────────────────────────────
+\begin{document}
+ 
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+ 
+    % Title
+    {\LARGE\bfseries Recursive Parameter Estimation\\
+    Using the Kalman Filter:\\[0.4em]
+    A Numerical Approach to Pairs Trading}\\[3cm]
+ 
+    % Author block
+    \begin{tabular}{rl}
+        \textbf{Student:}    & Kevin Lin \\[0.5em]
+        \textbf{Professor:}  & Joseph McEwen \\[0.5em]
+        \textbf{Course:}     & PHYS3450 --- Numerical Methods \\[0.5em]
+        \textbf{Date:}       & \today \\
+    \end{tabular}
+ 
+\end{titlepage}
+
+ \begin{abstract}
+
+\end{abstract}
+
+\newpage
+\tableofcontents
+\newpage
+\section*{Motivation}
+I chose this topic because of the 2015 film \textit{The  Big Short}. Watching it made me curious about how people  use math to find patterns in financial markets that others miss.
+
+This got me thinking --- can the numerical methods we learned in class actually be applied to something like trading? I started researching and found pairs trading, 
+which is a strategy that does not try to predict whether the market goes up or down. Instead, it looks at the relationship between two related stocks and trades when 
+that relationship temporarily breaks down.
+
+What I found most interesting is that the Kalman Filter --- the main algorithm in this project --- was originally invented for NASA rocket navigation in 1960. The fact 
+that the same recursive algorithm used to guide a spacecraft can also be used to track a financial relationship between two oil companies is what made 
+this project exciting to me. It is a good example of how numerical methods show up in unexpected places.
+\section{Introduction}
+\end{document}

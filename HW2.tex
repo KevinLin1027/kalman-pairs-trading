@@ -1,0 +1,439 @@
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{float} % optional, to force figure placement with [H]
+
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{teal},
+  showstringspaces=false,
+  frame=single,
+  breaklines=true
+}
+
+\title{}
+\date{}
+\author{}
+
+\begin{document}
+
+\section*{Problem 1}
+
+We consider the initial value problem (IVP)
+\[
+y'(t)=f(t,y(t)),\qquad y(t_0)=y_0,
+\]
+and a uniform time step $h>0$ with $t_n=t_0+nh$.
+
+RK2 methods has the form
+\[
+k_1=f(t_n,y_n),\qquad
+k_2=f(t_n+c_2h,\;y_n+a_{21}hk_1),
+\]
+\[
+y_{n+1}=y_n+h(b_1k_1+b_2k_2).
+\]
+To make the method second order, we match this with Taylor expansion of the exact solution. Therefore, 
+\[
+y(t_{n+1})=y(t_n)+h y'(t_n)+\frac{h^2}{2}y''(t_n)+O(h^3)
+         =y(t_n)+h f(t_n,y(t_n))+\frac{h^2}{2}y''(t_n)+O(h^3).
+\]
+Next expand $k_2$ about $(t_n,y_n)$ (keeping only terms up to $O(h)$ inside $k_2$):
+\[
+k_2=f(t_n+c_2h,\;y_n+a_{21}hk_1)
+   =f(t_n,y_n)+c_2h f_t(t_n,y_n)+a_{21}h f_y(t_n,y_n)\,k_1+O(h^2).
+\]
+Since $k_1=f(t_n,y_n)$, this becomes
+\[
+k_2=f+h\big(c_2 f_t+a_{21} f_y f\big)+O(h^2),
+\]
+where $f,f_t,f_y$ are evaluated at $(t_n,y_n)$. Substituting into the RK2 update gives
+\[
+y_{n+1}=y_n+h(b_1+b_2)f+h^2\,b_2\big(c_2 f_t+a_{21} f_y f\big)+O(h^3).
+\]
+Also, differentiating $y'=f(t,y)$ gives
+\[
+y''=f_t+f_y\,y'=f_t+f_y f.
+\]
+Therefore, to match the Taylor expansion term-by-term up to $h^2$, we require
+\[
+b_1+b_2=1,\qquad b_2c_2=\frac12,\qquad b_2a_{21}=\frac12.
+\]
+A standard choice satisfying these conditions is
+\[
+c_2=1,\quad a_{21}=1,\quad b_1=b_2=\frac12,
+\]
+which yields Heun's (explicit trapezoid) RK2 method:
+\[
+\boxed{
+k_1=f(t_n,y_n),\quad
+k_2=f(t_n+h,\;y_n+h k_1),\quad
+y_{n+1}=y_n+\frac{h}{2}(k_1+k_2).
+}
+\]
+
+The \emph{local truncation error} (LTE) is defined as the one-step defect when starting from the exact solution:
+\[
+\tau_{n+1}=y(t_{n+1})-\Phi_h\big(t_n,\,y(t_n)\big),
+\]
+where $\Phi_h$ denotes one numerical step of the method with step size $h$. Since RK2 is a second-order method, its local truncation error satisfies
+\[
+\boxed{\tau_{n+1}=O(h^3).}
+\]
+The \emph{global error} is $e_n=y_n-y(t_n)$, and for a method of order $p$ the global error scales like $O(h^p)$ on a fixed time interval. Therefore for RK2,
+\[
+\boxed{e_n=O(h^2)\quad \text{(global error).}}
+\]
+
+For comparison, the classical RK4 method has order $p=4$, so its truncation errors are
+\[
+\boxed{\text{RK4: LTE }=O(h^5),\qquad \text{RK4 global error }=O(h^4).}
+\]
+
+For example, 
+\[
+y'=-2y+\sin t,\qquad y(t_0)=y_0,
+\]
+which has a closed-form solution, so $y(t)$ is known exactly. This allows me to compute the local truncation error for one step,
+\[
+\big|y(t_{n+1})-\Phi_h(t_n,y(t_n))\big|,
+\]
+and the global error at grid points,
+\[
+\big|y(t_n)-y_n\big|,
+\]
+directly by comparing the numerical values to the exact solution. Using $t_0=2$, $t_{\text{final}}=4$, $N_t=5$ (so $h=0.5$) and $y(t_0)=3.5$, my code produced
+\[
+\max(\mathrm{LTE})\approx 0.3768455160\approx 0.37,\qquad
+\max(\mathrm{GE})\approx 0.3768455160\approx 0.37.
+\]
+
+\section*{Problem 2}
+
+We want the desired global truncation error (GTE) to satisfy
+\[
+\mathrm{GTE}\approx 10^{-4}
+\]
+on the interval $[a,b]$ (here I use $b-a=10$). For this estimate we use the given scalings:
+\[
+\text{Forward Euler: }\mathrm{GTE}\approx \Delta t,\qquad
+\text{RK2: }\mathrm{GTE}\approx (\Delta t)^2,\qquad
+\text{RK4: }\mathrm{GTE}\approx (\Delta t)^4.
+\]
+
+\begin{enumerate}[label=(\alph*)]
+\item \textbf{Forward Euler.}  
+To achieve $\mathrm{GTE}\approx 10^{-4}$ with $\mathrm{GTE}\approx \Delta t$, we need
+\[
+\Delta t \approx 10^{-4}.
+\]
+The number of steps is
+\[
+N \approx \frac{b-a}{\Delta t}=\frac{10}{10^{-4}}=10^{5}.
+\]
+
+\item \textbf{Modified Euler (RK2).}  
+To achieve $\mathrm{GTE}\approx 10^{-4}$ with $\mathrm{GTE}\approx (\Delta t)^2$, we need
+\[
+(\Delta t)^2 \approx 10^{-4}\quad \Rightarrow \quad \Delta t \approx 10^{-2}.
+\]
+Then
+\[
+N \approx \frac{b-a}{\Delta t}=\frac{10}{10^{-2}}=10^{3}.
+\]
+So RK2 needs far fewer steps than Euler.
+
+\item \textbf{Classical RK4.}  
+To achieve $\mathrm{GTE}\approx 10^{-4}$ with $\mathrm{GTE}\approx (\Delta t)^4$, we need
+\[
+(\Delta t)^4 \approx 10^{-4}\quad \Rightarrow \quad \Delta t \approx 10^{-1}.
+\]
+Then
+\[
+N \approx \frac{b-a}{\Delta t}=\frac{10}{10^{-1}}=10^{2}.
+\]
+
+\item \textbf{}  
+Euler uses 1 function evaluation per step, RK2 uses 2, and RK4 uses 4. Therefore the total number of function evaluations is approximately
+\[
+\text{Euler: }1\cdot 10^{5}=10^{5},\qquad
+\text{RK2: }2\cdot 10^{3}=2\times 10^{3},\qquad
+\text{RK4: }4\cdot 10^{2}=4\times 10^{2}.
+\]
+So RK4 is still much more efficient overall because it can use a much larger step size to reach the same target error, which drastically reduces the total number of steps.
+\end{enumerate}
+
+\section*{Problem 3}
+
+Let $f(t)$ be smooth and define a uniform grid $t_n=t_0+n\Delta t$ with $f_n=f(t_n)$. We derive each finite-difference formula by Taylor expanding about $t_n$ and then state the leading-order error.
+
+\subsection*{1st-order forward difference for $f'(t_n)$}
+Taylor expand $f(t_n+\Delta t)$ about $t_n$:
+\[
+f_{n+1}=f_n+f'(t_n)\Delta t+\frac{1}{2}f''(\xi_n)\Delta t^2
+\]
+for some $\xi_n\in(t_n,t_{n+1})$. Rearranging,
+\[
+\frac{f_{n+1}-f_n}{\Delta t}=f'(t_n)+\frac{1}{2}f''(\xi_n)\Delta t,
+\]
+so
+\[
+\boxed{\,f'(t_n)\approx \frac{f_{n+1}-f_n}{\Delta t}\,}, 
+\qquad \boxed{\text{error }=O(\Delta t).}
+\]
+
+\subsection*{1st-order backward difference for $f'(t_n)$}
+Taylor expand $f(t_n-\Delta t)$ about $t_n$:
+\[
+f_{n-1}=f_n-f'(t_n)\Delta t+\frac{1}{2}f''(\eta_n)\Delta t^2
+\]
+for some $\eta_n\in(t_{n-1},t_n)$. Rearranging,
+\[
+\frac{f_n-f_{n-1}}{\Delta t}=f'(t_n)+\frac{1}{2}f''(\eta_n)\Delta t,
+\]
+so
+\[
+\boxed{\,f'(t_n)\approx \frac{f_n-f_{n-1}}{\Delta t}\,},
+\qquad \boxed{\text{error }=O(\Delta t).}
+\]
+
+\subsection*{2nd-order central difference for $f'(t_n)$}
+Let
+\[
+A=f(t_n+\Delta t),\qquad B=f(t_n-\Delta t).
+\]
+Expand both about $t_n$:
+\[
+A=f_n+f'(t_n)\Delta t+\frac{1}{2}f''(t_n)\Delta t^2+\frac{1}{6}f^{(3)}(\alpha_n)\Delta t^3,
+\]
+\[
+B=f_n-f'(t_n)\Delta t+\frac{1}{2}f''(t_n)\Delta t^2-\frac{1}{6}f^{(3)}(\beta_n)\Delta t^3.
+\]
+Subtract $A-B$ to cancel the even-power terms:
+\[
+A-B=2f'(t_n)\Delta t+\frac{1}{6}\big(f^{(3)}(\alpha_n)+f^{(3)}(\beta_n)\big)\Delta t^3.
+\]
+Divide by $2\Delta t$:
+\[
+\frac{f_{n+1}-f_{n-1}}{2\Delta t}=f'(t_n)+O(\Delta t^2),
+\]
+so
+\[
+\boxed{\,f'(t_n)\approx \frac{f_{n+1}-f_{n-1}}{2\Delta t}\,},
+\qquad \boxed{\text{error }=O(\Delta t^2).}
+\]
+
+\subsection*{2nd-order central difference for $f''(t_n)$ }
+Add the same Taylor expansions to cancel the odd-power terms:
+\[
+A+B=2f_n+f''(t_n)\Delta t^2+O(\Delta t^4).
+\]
+Rearrange:
+\[
+f''(t_n)=\frac{A-2f_n+B}{\Delta t^2}+O(\Delta t^2),
+\]
+so (note the denominator is $\Delta t^2$)
+\[
+\boxed{\,f''(t_n)\approx \frac{f_{n+1}-2f_n+f_{n-1}}{\Delta t^2}\,},
+\qquad \boxed{\text{error }=O(\Delta t^2).}
+\]
+
+I chose $f(t)=\sin t$ on $[0,2\pi]$. The forward/backward arrays have length $N-1$ because they use pairs $(f_{n+1},f_n)$, while the central formulas have length $N-2$ because they require both neighbors $(f_{n+1},f_{n-1})$. The correct $t$-grids are: forward lives on $t_0,\dots,t_{N-2}$ (i.e.\ \texttt{t[:-1]}), backward lives on $t_1,\dots,t_{N-1}$ (i.e.\ \texttt{t[1:]}), and central formulas live on $t_1,\dots,t_{N-2}$ (i.e.\ \texttt{t[1:-1]}).
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+import matplotlib.pyplot as plt
+
+a, b, N = 0.0, 2*np.pi, 400
+t  = np.linspace(a, b, N)
+dt = t[1] - t[0]
+f  = np.sin(t)
+
+# forward difference: approximates f'(t_n) on t[:-1]
+df_fwd = (f[1:] - f[:-1]) / dt
+t_fwd  = t[:-1]
+
+# backward difference: approximates f'(t_n) on t[1:]
+df_bwd = (f[1:] - f[:-1]) / dt
+t_bwd  = t[1:]
+
+# central 1st derivative: on t[1:-1]
+df_ctr = (f[2:] - f[:-2]) / (2*dt)
+t_ctr  = t[1:-1]
+
+# central 2nd derivative: on t[1:-1]
+d2f_ctr = (f[2:] - 2*f[1:-1] + f[:-2]) / (dt**2)
+t_d2    = t[1:-1]
+
+plt.plot(t, f, label="f(t)")
+plt.plot(t_fwd, df_fwd, label="forward 1st deriv")
+plt.plot(t_bwd, df_bwd, label="backward 1st deriv")
+plt.plot(t_ctr, df_ctr, label="central 1st deriv (2nd order)")
+plt.plot(t_d2, d2f_ctr, label="central 2nd deriv (2nd order)")
+plt.legend()
+plt.xlabel("t")
+plt.grid(True)
+plt.show()
+\end{lstlisting}
+
+This produces the plot where the numerical derivatives have the same overall shape as the true derivatives of $\sin t$, and the central-difference curves are typically the most accurate because their truncation error is $O(\Delta t^2)$ instead of $O(\Delta t)$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{/Users/kevinlin/Desktop/PHYS3450/HW2_Q3.png}
+\caption{Finite difference approximations for $f(t)=\sin t$}
+\label{fig:q3}
+\end{figure}
+
+\section*{Problem 4}
+
+The equation of motion is
+\[
+\frac{d^2\phi}{dt^2}+2\beta\frac{d\phi}{dt}+\omega_0^2\sin(\phi)=\omega_0^2\gamma\cos(\omega t).
+\]
+To solve numerically, rewrite it as a first–order system by letting $v=\dfrac{d\phi}{dt}$ and $Y=\begin{bmatrix}\phi\\ v\end{bmatrix}$:
+\[
+\frac{d\phi}{dt}=v,\qquad
+\frac{dv}{dt}=-2\beta v-\omega_0^2\sin(\phi)+\omega_0^2\gamma\cos(\omega t).
+\]
+I used the parameters $\beta=2$, $\omega_0=3\pi$, $\omega=2\pi$, $\gamma=1.06$, with initial condition
+\[
+\phi(0)=\frac{\pi}{4},\qquad v(0)=0,
+\]
+and integrated over $t\in[0,t_{\max}]$ where $t_{\max}=\dfrac{50\cdot 2\pi}{\omega}$ (50 driving periods, so here $t_{\max}=50$).
+\newpage
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.integrate import solve_ivp
+import matplotlib.pyplot as plt
+
+beta = 2
+omega_0 = 3*np.pi
+omega   = 2*np.pi
+gamma   = 1.06
+
+tMax = (50 * 2*np.pi)/omega          # 50 driving periods
+tspan = (0.0, tMax)
+y0 = [np.pi/4, 0.0]                   # [phi(0), v(0)]
+
+def rhs_ddp(t, Y, beta, omega_0, omega, gamma):
+    phi, v = Y
+    dphi = v
+    dv = -2*beta*v - omega_0**2*np.sin(phi) + omega_0**2*gamma*np.cos(omega*t)
+    return np.array([dphi, dv], dtype=float)
+
+sol = solve_ivp(rhs_ddp, tspan, y0, args=(beta, omega_0, omega, gamma))
+print(sol)
+
+plt.plot(sol.t, sol.y[0], label=r'$\phi(t)$')
+plt.plot(sol.t, sol.y[1], label=r'$v(t)$')
+plt.xlabel("t")
+plt.grid(True)
+plt.legend()
+plt.savefig("q4_plot.png", dpi=300, bbox_inches="tight")
+plt.show()
+\end{lstlisting}
+
+The output shows \texttt{success: True}, meaning the solver reached the end of the interval. The plotted solution (Figure~\ref{fig:q4}) shows  oscillations in both $\phi(t)$ and $v(t)$; this is expected because the restoring force is nonlinear ($\sin\phi$) and the system is periodically driven. For $\gamma=1.06$, the motion can become complicated and may exhibit chaotic behavior (strong sensitivity and non-periodic-looking time series).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{/Users/kevinlin/Desktop/PHYS3450/HW2_Q4.png}
+\caption{Numerical solution of the driven damped nonlinear oscillator using \texttt{solve\_ivp}, showing $\phi(t)$ and $v(t)$.}
+\label{fig:q4}
+\end{figure}
+\newpage
+\section*{Problem 5}
+Plotting the sampled angle $\phi(nT)$ versus $\gamma$ produces the bifurcation diagram shown in Fig.~\ref{fig:bifurcation}. For smaller $\gamma$, the stroboscopic samples collapse to a single value of $\phi$ for each $\gamma$, indicating a stable period--$1$ response (one point per $\gamma$). As $\gamma$ increases, the single branch splits into two distinct branches, showing a period--doubling to a period--$2$ orbit (two points per $\gamma$). With further increases in $\gamma$, additional splittings occur (period--$4$, period--$8$, \emph{etc.}), forming a period--doubling oscilllation. Once the system becomes chaotic, the discrete points for a fixed $\gamma$ no longer lie on a small number of branches; instead they spread into a dense vertical band, meaning $\phi(nT)$ takes many seemingly irregular values from period to period and the plot develops a fractal-like structure.
+
+\begin{figure}[h]
+  \centering
+  % put your saved plot file name here:
+  \includegraphics[width=0.9\linewidth]{HW2_Q5.png}
+  \caption{Bifurcation diagram for the damped driven oscillator: stroboscopic samples of $\phi(nT)$ after discarding transients, plotted versus the driving strength $\gamma \in [1.06,\,1.087]$.}
+  \label{fig:bifurcation}
+\end{figure}
+\section*{Problem 6}
+
+Lorenz system
+\[
+\frac{dx}{dt}=\sigma(y-x),\qquad
+\frac{dy}{dt}=x(\rho-z)-y,\qquad
+\frac{dz}{dt}=xy-\beta z,
+\]
+using the standard parameters \(\sigma=10\), \(\rho=28\), \(\beta=\tfrac{8}{3}\), with initial condition
+\((x(0),y(0),z(0))=(1,1,1)\).
+I use RK4 method to approach ODE exact solution, and integrated on
+\(0\le t\le 40\) with step size \(\Delta t=0.01\).
+From my time-series plot of \(x(t)\), \(y(t)\), and \(z(t)\), after a short start-up the curves keep oscillating but they do not repeat with a fixed pattern.
+The values stay bounded, but the peak sizes and the timing keep changing.
+This indicates irregular, non-periodic behavior that is typical for the Lorenz system.
+In particular, in a chaotic system, very small differences can lead to  different trajectories after enough time, even though the solution remains bounded.
+\begin{figure}[htbp]
+\centering
+% Put HW2_Q4.png in the SAME folder as your .tex file:
+\includegraphics[width=0.7\textwidth]{HW2_Q6.png}
+\caption{Time series of \(x(t)\), \(y(t)\), and \(z(t)\) computed by my RK4 code for the Lorenz system.}
+\end{figure}
+\newpage
+\begin{lstlisting}[language=Python]
+import numpy as np
+import matplotlib.pyplot as plt
+
+def lorenz(t, state, sigma=10.0, rho=28.0, beta=8.0/3.0):
+    x, y, z = state
+    dx = sigma * (y - x)
+    dy = x * (rho - z) - y
+    dz = x * y - beta * z
+    return np.array([dx, dy, dz], dtype=float)
+
+def Rk4_step(f, t, Y, h, *args):
+    k1 = f(t, Y, *args)
+    k2 = f(t + 0.5*h, Y + 0.5*h*k1, *args)
+    k3 = f(t + 0.5*h, Y + 0.5*h*k2, *args)
+    k4 = f(t + h,     Y + h*k3, *args)
+    return Y + (h/6.0)*(k1 + 2*k2 + 2*k3 + k4)
+
+def integration_Lorenz_with_Rk4(y0, t0, tMax, h, *args):
+    t = np.arange(t0, tMax + h, h)
+    Y = np.zeros((len(t), 3), dtype=float)
+    Y[0] = np.array(y0, dtype=float)
+    for i in range(len(t) - 1):
+        Y[i + 1] = Rk4_step(lorenz, t[i], Y[i], h, *args)
+    return t, Y
+
+t, Y = integration_Lorenz_with_Rk4(y0=(1,1,1), t0=0.0, tMax=40.0, h=0.01)
+
+x = Y[:,0]
+y = Y[:,1]
+z = Y[:,2]
+
+plt.plot(t, x, label="x(t)")
+plt.plot(t, y, label="y(t)")
+plt.plot(t, z, label="z(t)")
+plt.xlabel("t")
+plt.ylabel("state")
+plt.legend()
+plt.grid(True)
+plt.show()
+
+print("   i        t            x            y            z")
+for i in range(10):
+    print(f"{i:4d}  {t[i]:10.4f}  {Y[i,0]:12.6f}  {Y[i,1]:12.6f}  {Y[i,2]:12.6f}")
+\end{lstlisting}
+
+
+
+
+\end{document}

@@ -1,0 +1,420 @@
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\title{}
+\date{\textbf{}}
+\author{}
+
+\begin{document}
+\section*{Problem 1}
+Figure~\ref{fig:Q1} shows that the error increases approximately in direct proportion to $\Delta x$, confirming that the left Riemann sum is first-order accurate, i.e.\ $E(\Delta x)=O(\Delta x)$. The small oscillations in the curve occur because changing $\Delta x$ changes the number of subintervals (an integer), which slightly changes how the interval $[1,5]$ is partitioned, but the overall trend remains linear.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.5\linewidth]{/Users/kevinlin/Desktop/PHYS3450/Q1.png}
+  \caption{Global error $E(\Delta x)=\left|I_{\text{exact}}-I_{\text{left}}(\Delta x)\right|$ versus step size $\Delta x$ for the left Riemann sum approximation of $\int_{1}^{5} x^2\,dx$.}
+  \label{fig:Q1}
+\end{figure}
+
+
+\section*{Problem 2}
+
+To test the effect of finite floating-point precision, I computed trajectories of the logistic map
+\[
+x_{n+1} = r x_n(1-x_n)
+\]
+for $200$ iterations using values of $r$ in/near the chaotic regime (e.g., $r=3.8282$ and $r=3.9$). I then repeated the computation using a modified update where, after each iteration, the operations
+\[
+x \leftarrow \frac{x}{10}\quad \text{followed by}\quad x \leftarrow 10x
+\]
+are applied. This pair of operations effectively truncates the least significant digit retained by the computer, introducing a small round-off perturbation at every step.
+
+Figure~\ref{fig:Q2} compares the standard and truncated-precision trajectories. For less chaotic behavior (e.g., smaller $r$), the two trajectories can remain close for longer. For more chaotic values of $r$, the trajectories separate noticeably as the iteration proceeds. This is expected because in the chaotic regime, small numerical perturbations grow rapidly with iteration number, so finite precision can lead to significantly different long-term trajectories even when the two computations start from the same initial condition.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.9\linewidth]{Q2.png}
+  \caption{Logistic map trajectories over $200$ iterations for $r=\{3.3,\,3.8282,\,3.9\}$. The ``normal'' iteration is compared to the modified iteration that truncates floating-point precision via $x \leftarrow x/10$ followed by $x \leftarrow 10x$ after each update.}
+  \label{fig:Q2}
+\end{figure}
+
+
+\section*{Problem 3}
+
+Let $\alpha$ be a simple root of $f$, i.e.\ $f(\alpha)=0$ and $f'(\alpha)\neq 0$. Newton's method is
+\[
+x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)}, 
+\qquad 
+e_n = x_n-\alpha.
+\]
+Assume $f$ is at least twice differentiable in a neighborhood of $\alpha$, and that the initial guess $x_0$ is chosen close enough to $\alpha$ so the iterates remain in that neighborhood. Using Taylor expansions about $\alpha$,
+\[
+f(x_n)=f'(\alpha)e_n+\frac{f''(\alpha)}{2}e_n^2+O(e_n^3),
+\qquad
+f'(x_n)=f'(\alpha)+f''(\alpha)e_n+O(e_n^2).
+\]
+Substituting these into the Newton update and simplifying gives
+\[
+e_{n+1} = \frac{f''(\alpha)}{2f'(\alpha)}\,e_n^2 + O(e_n^3),
+\]
+so the error typically scales like $e_{n+1}\propto e_n^2$, which is quadratic convergence. The key assumptions for this result are: (1) $f\in C^2$ near $\alpha$, (2) $\alpha$ is a simple root so $f'(\alpha)\neq 0$, and (3) the initial guess is sufficiently close to $\alpha$.
+
+To verify this numerically for $\sqrt{2}$, I applied Newton's method to $f(x)=x^2-2$ (so $\alpha=\sqrt{2}$) and plotted the error magnitude
+\[
+|e_n| = |\alpha-x_n|
+\]
+versus iteration number. As shown in Figure~\ref{fig:Q3}, the error decreases extremely rapidly and is essentially zero after only a few iterations, which is consistent with quadratic convergence.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q3.png}
+  \caption{Newton's method error $|e_n|=|\sqrt{2}-x_n|$ versus iteration number. The rapid drop in error is consistent with quadratic convergence.}
+  \label{fig:Q3}
+\end{figure}
+
+\section*{Problem 4}
+
+Newton's method updates
+\[
+x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)},
+\]
+so the behavior depends strongly on whether $f'(x)$ is close to $0$ near the iterates.
+
+\subsection*{Stationary point: $f(x)=x^3-3x+2$, $x_0=1$}
+Here $f'(x)=3x^2-3$, so $f'(1)=0$. This means Newton's update is not defined at $x_0=1$ (division by zero), and even if $x_0$ is extremely close to $1$, the denominator $f'(x_0)$ is very small, which can cause a large and unstable Newton step. In Figure~\ref{fig:q4_stationary}, using $x_0=1\pm 10^{-5}$ produces very different trajectories, showing that the method is highly sensitive near a stationary point of $f$.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.95\linewidth]{Q4-1.png}
+  \caption{Stationary point case. Because $f'(1)=0$, Newton's method fails at $x_0=1$ and becomes very sensitive for starting values near $1$.}
+  \label{fig:q4_stationary}
+\end{figure}
+
+\subsection*{Oscillatory behavior: $f(x)=\arctan(x)$, $x_0=1.45$}
+For $f(x)=\arctan(x)$, we have $f'(x)=\frac{1}{1+x^2}$, which becomes small when $|x|$ is not close to $0$. Then the Newton correction term $\frac{f(x)}{f'(x)}=(1+x^2)\arctan(x)$ can be large, so the update can overshoot past the root at $x=0$ and switch sign. This produces oscillation in the iterates before settling down (or in some cases continuing to bounce, depending on $x_0$). Figure~\ref{fig:q4_arctan} illustrates this behavior for $x_0=1.45$.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.75\linewidth]{Q4-2.png}
+  \caption{Oscillatory case for $f(x)=\arctan(x)$. Because $f'(x)$ can be small, Newton steps may overshoot the root and cause sign changes/oscillations.}
+  \label{fig:q4_arctan}
+\end{figure}
+
+\subsection*{Vanishing derivative: $f(x)=x^2$}
+The function $f(x)=x^2$ has a root at $x=0$, but also $f'(0)=0$. This violates the usual condition for quadratic convergence (a simple root with $f'(c)\neq 0$). In fact, Newton's method becomes
+\[
+x_{n+1}=x_n-\frac{x_n^2}{2x_n}=\frac{x_n}{2},
+\]
+so the error is reduced by a constant factor each iteration:
+\[
+|x_{n+1}|=\frac{1}{2}|x_n|.
+\]
+Therefore, the convergence is \emph{linear} (not quadratic), with convergence factor $1/2$. Figure~\ref{fig:q4_x2} shows this steady geometric decay.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.75\linewidth]{Q4-3.png}
+  \caption{Vanishing derivative case for $f(x)=x^2$. Since $f'(0)=0$, Newton's method converges only linearly: $x_{n+1}=x_n/2$.}
+  \label{fig:q4_x2}
+\end{figure}
+
+
+\section*{Problem 5}
+
+For a linear function $f(x)=ax+b$ with $a\neq 0$, Newton's method is
+\[
+x_{n+1}=x_n-\frac{f(x_n)}{f'(x_n)}
+      =x_n-\frac{ax_n+b}{a}
+      =-\frac{b}{a}.
+\]
+Therefore, the method reaches the exact root $x^*=-\frac{b}{a}$ after a single iteration, regardless of the initial guess $x_0$. After that first update, all subsequent iterates remain constant at the root.
+
+Figure~\ref{fig:Q5-1} illustrates this for several choices of $(a,b)$ with $a=\pm 1$ and $b\in\{-2,-1,0,1\}$. In every subplot, the iterate starts at $x_0=10$ and then jumps immediately to the dashed horizontal line, which marks the exact root $x^*=-b/a$, at $n=1$. The printed values below the plot also confirm this numerically: $f(x_1)=0$ in each case, showing the method converges in one step.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.95\linewidth]{Q5-1.png}
+  \caption{Newton iterates $x_n$ for $f(x)=ax+b$ with $a=\pm1$ and $b\in\{-2,-1,0,1\}$. The dashed line is the exact root $x^*=-b/a$. Each trajectory reaches $x^*$ at $n=1$ and then remains there.}
+  \label{fig:Q5-1}
+\end{figure}
+
+
+\section*{Problem 6}
+
+Let
+\[
+g(x)=x-\frac{f(x)}{f'(x)}, 
+\qquad 
+h(x)=g(g(x)).
+\]
+By the chain rule,
+\[
+h'(x)=g'(g(x))\,g'(x).
+\]
+Differentiate \(g\):
+\[
+g'(x)=1-\left(\frac{f(x)}{f'(x)}\right)'
+=1-\frac{(f'(x))^2-f(x)f''(x)}{(f'(x))^2}
+=\frac{f(x)f''(x)}{(f'(x))^2}.
+\]
+Now suppose \(c\) is an inflection point of \(f\), so \(f''(c)=0\). If also \(f'(c)\neq 0\), then
+\[
+g'(c)=\frac{f(c)f''(c)}{(f'(c))^2}=0,
+\qquad
+\Rightarrow
+\qquad
+h'(c)=g'(g(c))\,g'(c)=0.
+\]
+Hence \(|h'(c)|=0<1\), so the fixed-point iteration \(x_{n+1}=h(x_n)\) is locally convergent to \(c\)
+(in fact, \(c\) is a super-attracting fixed point of \(h\)).
+
+For the example
+\[
+f(x)=4x^4-6x^2-\frac{11}{4},
+\qquad
+f''(x)=48x^2-12=12(4x^2-1),
+\]
+the inflection points are \(c=\pm \tfrac12\). Evaluating the Newton map at these points gives a two-cycle:
+\[
+g\!\left(\tfrac12\right)=-\tfrac12,
+\qquad
+g\!\left(-\tfrac12\right)=\tfrac12,
+\]
+so neither \(c=\pm\tfrac12\) is a fixed point of \(g\), but both are fixed points of \(h=g\circ g\).
+Numerically, starting near \(c=\tfrac12\), the \(g\)-iteration oscillates between values near \(\pm\tfrac12\),
+while the \(h\)-iteration converges to \(\tfrac12\) (Figure~\ref{fig:Q6-23}). Similarly, starting near
+\(c=-\tfrac12\), the \(g\)-iteration oscillates between \(\pm\tfrac12\), while the \(h\)-iteration converges
+to \(-\tfrac12\) (Figure~\ref{fig:Q6-23}). This confirms that an initial guess near an inflection point does
+not converge to a root of \(f\), but instead approaches the 2-cycle \(\{c,g(c)\}\), while the two-step map \(h\)
+converges to \(c\).
+
+Figure~\ref{fig:Q6-4} shows the symbolic evaluation at \(c=\pm\tfrac12\): \(h(c)=c\), \(g(c)\neq c\), and
+\(h'(c)=0\). Moreover, the Taylor expansion has leading term
+\[
+h(c+\varepsilon)-c = \pm 216\,\varepsilon^4 + O(\varepsilon^5),
+\]
+so the error under the \(h\)-iteration shrinks extremely fast near \(c\) (fourth-order leading behavior).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q6-1.png}
+  \caption{Plot of \(f(x)=4x^4-6x^2-\frac{11}{4}\) with inflection points at \(x=\pm \tfrac12\).}
+  \label{fig:Q6-1}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{subfigure}{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{Q6-2.png}
+    \caption{Start near \(c=\tfrac12\).}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{Q6-3.png}
+    \caption{Start near \(c=-\tfrac12\).}
+  \end{subfigure}
+  \caption{Iteration behavior for \(g\) vs.\ \(h=g\circ g\). The one-step Newton map \(g\) approaches the 2-cycle
+  \(\{\tfrac12,-\tfrac12\}\), while the two-step map \(h\) converges to the nearby inflection point.}
+  \label{fig:Q6-23}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q6-4.png}
+  \caption{Symbolic checks at \(c=\pm\tfrac12\): \(h(c)=c\), \(g(c)\neq c\), \(h'(c)=0\), and the leading Taylor term
+  \(h(c+\varepsilon)-c=\pm216\,\varepsilon^4+O(\varepsilon^5)\).}
+  \label{fig:Q6-4}
+\end{figure}
+
+\clearpage
+\section*{Problem 7}
+
+Consider the logistic map
+\[
+x_{n+1}=r\,x_n(1-x_n), \qquad x_0\in(0,1),
+\]
+with Lyapunov exponent estimated by
+\[
+\lambda \approx \frac{1}{N}\sum_{i=0}^{N-1}\ln\!\left|r\bigl(1-2x_i\bigr)\right|.
+\]
+Numerically, I computed trajectories for many initial conditions $x_0\in(0,1)$, discarded an initial transient, and then evaluated the finite-time average above. The resulting plots of $\lambda$ versus $x_0$ are shown in Figures~\ref{fig:Q7-1}--\ref{fig:Q7-4}.
+
+\medskip
+\noindent\textbf{Non-chaotic regime ($1<r<3$).}
+For $1<r<3$, the map has a stable fixed point
+\[
+x^\ast = 1-\frac{1}{r},
+\]
+and for almost every $x_0\in(0,1)$ the iterates converge to $x^\ast$. In that case, the derivative along the orbit approaches the constant
+\[
+f'(x^\ast)=r(1-2x^\ast)=2-r,
+\]
+so the Lyapunov exponent is
+\[
+\lambda=\ln|2-r|.
+\]
+This explains why $\lambda$ is essentially independent of $x_0$ in Figures~\ref{fig:Q7-1} and~\ref{fig:Q7-2}. For example,
+\[
+r=1.3:\quad \lambda=\ln(0.7)\approx -0.3567,
+\qquad
+r=2.6:\quad \lambda=\ln(0.6)\approx -0.5108,
+\]
+matching the flat (negative) values observed in the plots. A negative $\lambda$ indicates that nearby initial conditions contract on average, so the dynamics are not chaotic.
+
+\medskip
+\noindent\textbf{Chaotic regime (e.g.\ $r=3.9$ and $r=3.99$).}
+In the chaotic regime, the Lyapunov exponent becomes positive, indicating sensitive dependence on initial conditions. Figures~\ref{fig:Q7-3} and~\ref{fig:Q7-4} show $\lambda>0$ for $r=3.9$ and $r=3.99$, respectively. The plotted values fluctuate with $x_0$ because the estimate is computed from a finite number of iterates (finite-time Lyapunov exponents) and because different initial conditions can spend different amounts of time in various regions of the attractor before the averaging stabilizes. However, the overall behavior is consistent: $\lambda$ stays positive and is roughly the same size for most $x_0$, which is what we expect in a chaotic, mixing regime.
+
+\medskip
+\noindent\textbf{In order to know $x_n$ stays in $[0,1]$ for $0<r\le 4$.}
+On the interval $[0,1]$,
+\[
+x(1-x)\le \frac14,
+\]
+with equality at $x=\tfrac12$. Therefore, if $x_n\in[0,1]$ and $0<r\le 4$, then
+\[
+0\le x_{n+1}=r x_n(1-x_n)\le \frac{r}{4}\le 1,
+\]
+so the interval $[0,1]$ is forward-invariant. In contrast, if $r>4$, then $\frac{r}{4}>1$, so there exist $x_n\in[0,1]$ (in particular values near $\tfrac12$) for which $x_{n+1}>1$, and the orbit can leave $[0,1]$ and behave pathologically where the $r=4.2$ trajectory eventually exits $[0,1]$.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q7-1.png}
+  \caption{$\lambda$ versus $x_0$ for the logistic map with $r=1.3$. The values are essentially constant and negative, consistent with convergence to a stable fixed point and $\lambda=\ln|2-r|=\ln(0.7)<0$.}
+  \label{fig:Q7-1}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q7-2.png}
+  \caption{$\lambda$ versus $x_0$ for $r=2.6$. Again $\lambda$ is nearly constant and negative, consistent with stability of the fixed point and $\lambda=\ln|2-r|=\ln(0.6)<0$.}
+  \label{fig:Q7-2}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q7-3.png}
+  \caption{$\lambda$ versus $x_0$ for $r=3.9$ (chaotic regime). The Lyapunov exponent is positive for essentially all $x_0$, indicating sensitive dependence on initial conditions. Small fluctuations reflect finite-time averaging.}
+  \label{fig:Q7-3}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q7-4.png}
+  \caption{$\lambda$ versus $x_0$ for $r=3.99$ (more strongly chaotic). The exponent remains positive and typically larger than for $r=3.9$, indicating stronger average expansion.}
+  \label{fig:Q7-4}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q7_sub1.png}
+  \caption{On $[0,1]$, the function $x(1-x)$ attains its maximum $1/4$ at $x=\tfrac12$. This implies $x_{n+1}=r x_n(1-x_n)\le r/4$.}
+  \label{fig:Q7_sub1}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q7_sub2.png}
+  \caption{Trajectory comparison showing invariance of $[0,1]$ for $r\le 4$ and possible escape when $r>4$. Since $x_{n+1}\le r/4$, $r=3.5$ and $r=4.0$ stay in $[0,1]$, while $r=4.2$ can exceed $1$ and leave the interval.}
+  \label{fig:Q7_sub2}
+\end{figure}
+
+\section*{Problem 8}
+
+For the logistic map \(x_{n+1}=r x_n(1-x_n)\), we estimate Shannon entropy by splitting \([0,1]\) into \(M\) equal bins, counting how often the long-run orbit visits each bin (\(P_i\)), and computing \(H=-\sum_i P_i\ln P_i\). The idea is simple: if the orbit is very “ordered” and lands on just one value (a fixed point), almost all points fall in one bin, so \(H\approx 0\); if it repeats a small cycle (periodic orbit), it uses only a few bins, so \(H\) is still small but larger than 0; and if the motion is chaotic, the orbit spreads across many values in \([0,1]\), many bins get used, and \(H\) becomes much larger. This matches Figure~\ref{fig:Q8-1} and Figure~\ref{fig:Q8-2}: for smaller \(r\) the bifurcation diagram shows one branch (fixed point) and entropy stays near zero, then after \(r>3\) period-doubling creates a few repeating branches and \(H\) increases in a step-like way, and past about \(r\approx 3.57\) the diagram becomes a thick band (chaos) and \(H\) rises a lot, with occasional dips where periodic windows appear inside chaos. Finally, the exact value of \(H\) depends on the number of bins \(M\): larger \(M\) can show more detail but needs more data \(N\) to estimate \(P_i\) accurately.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q8-1.png}
+  \caption{Bifurcation diagram of the logistic map \(x_{n+1}=rx_n(1-x_n)\). Periodic regimes appear as finitely many branches; chaos appears as a filled-in band with periodic windows.}
+  \label{fig:Q8-1}
+\end{figure}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{Q8-2.png}
+  \caption{Estimated Shannon entropy \(H(r)\) using a histogram on \([0,1]\). Low entropy corresponds to fixed-point/periodic behavior; high entropy corresponds to chaotic behavior, with dips at periodic windows.}
+  \label{fig:Q8-2}
+\end{figure}
+\newpage
+\section*{Problem 9}
+
+\subsection*{(a) Forward Euler from a Taylor expansion}
+
+Let $y(t)$ solve the IVP $y'(t)=f(t,y(t))$.  Expand $y(t_{n+1})=y(t_n+\Delta t)$ in a Taylor series about $t_n$:
+\[
+y(t_n+\Delta t)
+= y(t_n) + \Delta t\,y'(t_n) + \frac{\Delta t^2}{2}\,y''(t_n) + \mathcal{O}(\Delta t^3).
+\]
+Since $y'(t_n)=f(t_n,y(t_n))$, dropping the $\mathcal{O}(\Delta t^2)$ and higher terms gives the
+\textbf{forward Euler} update
+\[
+y_{n+1} = y_n + \Delta t\, f(t_n,y_n).
+\]
+
+\subsection*{(b) Local truncation error and global error scaling}
+
+Define the one-step \textbf{local truncation error} by plugging the exact solution into one Euler step:
+\[
+\tau_{n+1}
+:= y(t_{n+1}) - \Big(y(t_n) + \Delta t\, f(t_n,y(t_n))\Big).
+\]
+Using the Taylor expansion above,
+\[
+\tau_{n+1} = \frac{\Delta t^2}{2}\,y''(t_n) + \mathcal{O}(\Delta t^3),
+\]
+so the local truncation error satisfies $\tau_{n+1}=\mathcal{O}(\Delta t^2)$.
+
+For a smooth, stable problem on a fixed time interval $[0,T]$, the errors accumulate over about
+$N \approx T/\Delta t$ steps, so the \textbf{global error} at time $T$ scales like
+\[
+E(\Delta t) = |y_{\text{num}}(T)-y_{\text{exact}}(T)| = \mathcal{O}(\Delta t),
+\]
+meaning forward Euler is \textbf{first-order accurate globally}.
+
+\subsection*{(c) Logistic ODE test problem}
+
+We solve
+\[
+\frac{dy}{dt}= r y\left(1-\frac{y}{K}\right),\qquad r=1,\;K=1,\qquad y(0)=y_0=0.1,
+\]
+on $[0,T]$ with $T=5$.  The exact solution is
+\[
+y_{\text{exact}}(t)=\frac{K}{1+\left(\frac{K-y_0}{y_0}\right)e^{-rt}}
+= \frac{1}{1+9e^{-t}}.
+\]
+For each step size $\Delta t$, we compute the final-time error
+\[
+E(\Delta t)=\bigl|y_{\text{Euler}}(T)-y_{\text{exact}}(T)\bigr|
+\]
+and plot $E(\Delta t)$ versus $\Delta t$ on a log--log scale.  The fitted slope is approximately $m\approx 1$
+(e.g. $m\approx 1.03$ in our run), confirming the expected first-order global convergence of forward Euler.
+
+
+Figure~\ref{fig:Q9} shows the global error
+\[
+E(\Delta t)=\bigl|y_{\mathrm{num}}(T)-y_{\mathrm{exact}}(T)\bigr|
+\]
+for Forward Euler applied to the logistic ODE on \([0,T]\) with \(T=5\). so Forward Euler is first-order accurate in the global error.
+
+This matches the Taylor-series derivation: expanding the exact solution gives
+\[
+y(t_{n+1})=y(t_n)+\Delta t\,y'(t_n)+\frac{\Delta t^2}{2}y''(\xi_n),
+\]
+while Forward Euler uses only \(y_{n+1}=y_n+\Delta t\,f(y_n)\).
+Thus the local truncation error is \(\tau_{n+1}=\mathcal O(\Delta t^2)\) and the Global error is \(\mathcal O(N\Delta t^2)=\mathcal O(\Delta t)\). 
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\linewidth]{Q9.png}
+  \caption{Global error \(E(\Delta t)=|y_{\mathrm{num}}(T)-y_{\mathrm{exact}}(T)|\) versus step size \(\Delta t\) for Forward Euler on the logistic ODE. The near-linear trend on log--log axes has slope \(\approx 1\), confirming first-order global accuracy.}
+  \label{fig:Q9}
+\end{figure}
+
+
+\end{document}

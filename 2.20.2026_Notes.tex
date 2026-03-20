@@ -1,0 +1,147 @@
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\title{}
+\date{\textbf{}}
+\author{}
+
+\begin{document}
+\section*{Spectral Derivatives}
+
+\[
+f(x)=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty}\hat f(k)\,e^{ikx}\,dk
+\qquad \text{(inverse transform)}
+\]
+
+\[
+\hat f(k)=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty} f(x)\,e^{-ikx}\,dx
+\]
+
+\[
+\frac{df}{dx}
+=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty} (ik)\,\hat f(k)\,e^{ikx}\,dk
+\]
+
+\subsection*{DFT / FFT notation}
+
+\[
+f_n=\frac{1}{N}\sum_{m=-N/2}^{N/2} F_m \, e^{i\frac{2\pi mn}{N}}
+\]
+
+\[
+N:\ \text{number of samples},\qquad f_n=f(x_n), \qquad F_m=\mathrm{FFT}(f_n)
+\]
+
+\[
+k_m=\frac{2\pi m}{L}, \qquad L=N\Delta x
+\]
+
+\[
+\left(\frac{df}{dx}\right)_n = \mathrm{IFFT}\!\Big(F_m\,(ik_m)\Big)
+\]
+
+\subsection*{Examples}
+
+Try
+\[
+f(x)=x^2,\quad x\in[-5,5], \qquad \frac{df}{dx}=2x,
+\]
+(when coded, $x^2$ does not decay to $0$ at the ends).
+
+Try
+\[
+f(x)=\cos^2(x),\quad x\in[0,4\pi], \qquad \frac{df}{dx}=-2\cos(x)\sin(x).
+\]
+
+(Coded both of these according to spec.\ der.\ notes 1.)
+
+\subsection*{Sampling / aliasing note}
+
+The signal has many frequencies; with $f_{\text{signal,max}}$,
+\[
+f_{\text{sample}} = 2\,f_{\text{signal,max}}.
+\]
+If signal freq is $5\,\text{Hz}$, sample at $10\,\text{Hz}$ to resolve the signal
+(wagon wheel effect).
+
+\subsection*{Nonlinear advection term idea (FFT differentiation)}
+
+\[
+u_t + \mu\,u\,u_x + \nu\,u_{xx}=0
+\]
+
+Fourier (discrete) representation:
+\[
+u(t)_n=\sum_{m=-N/2}^{N/2}\hat u_m(t)\,e^{ik_m n\Delta x},
+\qquad k_m=\frac{2\pi m}{L},\quad L=N\Delta x.
+\]
+
+Spatial derivative via FFT:
+\[
+\big[u(t)\big]_x
+=\sum_{m=-N/2}^{N/2}\hat u_m(t)\,(ik_m)\,e^{ik_m n\Delta x}.
+\]
+Take FFT of the signal to get Fourier components, then multiply by $ik_m$,
+then take IFFT.
+
+Product produces many cross terms:
+\[
+u(t)\,[u(t)]_x
+=\left(\sum_m \hat u_m(t)e^{ik_m n\Delta x}\right)
+ \left(\sum_m \hat u_m(t)(ik_m)e^{ik_m n\Delta x}\right).
+\]
+
+Worst case (schematic):
+\[
+\hat u_{m_{\max}}(ik_{m_{\max}})\hat u_{m_{\max}}
+\,e^{\,i\,(k_{m_{\max}}+k_{m_{\max}})\,n\Delta x}
+\quad\Rightarrow\quad
+\text{aliasing: higher freq mapped to lower freq.}
+\]
+
+\subsection*{Noise filtering idea}
+
+We have a clean signal with noise; the noise has very high frequency, so filter it.
+Let
+\[
+F_k=\mathrm{FFT}(f_{\text{signal}}+f_{\text{noise}}).
+\]
+For high $k$ above some threshold, set $F_k=0$ (for $k>\text{threshold}$), then
+\[
+f_{\text{clean}}=\mathrm{IFFT}(F_k).
+\]
+(Check notes for noise cleaning.)
+
+\subsection*{KdV + splitting}
+
+\[
+u_t+\varepsilon\,u\,u_x+u_{xxx}=0
+\qquad (\text{nonlinear term } \varepsilon uu_x,\ \text{linear term } u_{xxx})
+\]
+
+Splitting method: solve each part separately:
+\[
+u_t+u_{xxx}=0,
+\qquad
+u_t+\varepsilon\,u\,u_x=0.
+\]
+
+Fourier form:
+\[
+u(t,x)=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty}\hat u(t,k)\,e^{-ikx}\,dk,
+\]
+\[
+u_{xxx}(t,x)=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty}\hat u(t,k)\,(-ik)^3\,e^{-ikx}\,dk,
+\]
+so
+\[
+u_t+u_{xxx}=0
+\ \Rightarrow\
+\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty}
+\Big(\hat u_t(t,k)+(-ik)^3\hat u(t,k)\Big)e^{-ikx}\,dk = 0.
+\]
+\end{document}
